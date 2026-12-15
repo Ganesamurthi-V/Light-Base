@@ -42,10 +42,10 @@ export const config = {
   // Storage
   storageDriver: optional('STORAGE_DRIVER', 'local') as 'local' | 's3',
   storageLocalPath: optional('STORAGE_LOCAL_PATH', './data/storage'),
-  storageEndpoint: optional('STORAGE_ENDPOINT', 'http://localhost:9000'),
+  storageEndpoint: optional('STORAGE_ENDPOINT', 'http://localhost:8333'),
   storageRegion: optional('STORAGE_REGION', 'us-east-1'),
-  storageAccessKey: optional('STORAGE_ACCESS_KEY', 'minioadmin'),
-  storageSecretKey: optional('STORAGE_SECRET_KEY', 'minioadmin'),
+  storageAccessKey: optional('STORAGE_ACCESS_KEY', ''),
+  storageSecretKey: optional('STORAGE_SECRET_KEY', ''),
   storageBucket: optional('STORAGE_BUCKET', 'lightbase'),
   storageMaxFileSize: parseInt(optional('STORAGE_MAX_FILE_SIZE', String(50 * 1024 * 1024)), 10),
 

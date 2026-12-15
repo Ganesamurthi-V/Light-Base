@@ -27,6 +27,7 @@ infrastructure/nginx/  Optional reverse proxy config
 cp .env.example .env
 # set at least:
 #   POSTGRES_PASSWORD=<anything>
+#   S3_SECRET_KEY=<anything>
 #   JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('hex'))")
 docker compose up -d --build
 ```
@@ -36,7 +37,6 @@ docker compose up -d --build
 | Dashboard | http://localhost:3000                 |
 | API       | http://localhost:3001                 |
 | Postgres  | localhost:5432 (per-project logins)   |
-| MinIO     | http://localhost:9001 (console)       |
 
 Open the dashboard and register. **The first account becomes the admin.** Set `PLATFORM_ALLOW_SIGNUP=false` afterwards to close sign-ups, or pre-seed an admin with `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`.
 
@@ -54,7 +54,7 @@ pnpm --filter @lightbase/api dev        # http://localhost:3001 (runs migrations
 pnpm --filter @lightbase/dashboard dev  # http://localhost:3000
 ```
 
-By default, storage uses the local disk (`STORAGE_DRIVER=local`, `./data/storage`). Set `STORAGE_DRIVER=s3` and the `STORAGE_*` variables to use MinIO, S3, R2 or similar. Without `RESEND_API_KEY`, confirmation and recovery links are printed to the API log.
+By default, storage uses the local disk (`STORAGE_DRIVER=local`, `./data/storage`). Set `STORAGE_DRIVER=s3` and the `STORAGE_*` variables to use AWS S3, Cloudflare R2, SeaweedFS or any other S3-compatible service. Docker compose bundles SeaweedFS for this. Without `RESEND_API_KEY`, confirmation and recovery links are printed to the API log.
 
 ## How isolation works
 
