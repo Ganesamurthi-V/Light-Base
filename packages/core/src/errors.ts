@@ -12,7 +12,7 @@ export class AppError extends Error {
 }
 
 export class BadRequestError extends AppError {
-  constructor(message = 'Bad request', code?: string) {
+  constructor(message = 'Bad request', code = 'BAD_REQUEST') {
     super(400, message, code)
     this.name = 'BadRequestError'
   }
@@ -43,6 +43,20 @@ export class ConflictError extends AppError {
   constructor(message = 'Conflict') {
     super(409, message, 'CONFLICT')
     this.name = 'ConflictError'
+  }
+}
+
+export class PayloadTooLargeError extends AppError {
+  constructor(message = 'Payload too large') {
+    super(413, message, 'PAYLOAD_TOO_LARGE')
+    this.name = 'PayloadTooLargeError'
+  }
+}
+
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests, please slow down') {
+    super(429, message, 'RATE_LIMITED')
+    this.name = 'TooManyRequestsError'
   }
 }
 

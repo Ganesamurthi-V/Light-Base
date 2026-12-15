@@ -36,8 +36,13 @@ coverage/
 
 # Docker volumes (local dev)
 postgres_data/
-redis_data/
+
 minio_data/
 
 # TypeScript
 *.tsbuildinfo
+
+# Local storage driver / tests
+data/
+.test-storage/
+apps/api/.test-storage/
