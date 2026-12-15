@@ -1,4 +1,4 @@
-# Supabase Lite
+# Lightbase
 
 A self-hosted Backend-as-a-Service built on PostgreSQL. Create a project in the dashboard and you get:
 
