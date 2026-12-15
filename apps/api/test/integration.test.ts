@@ -1,7 +1,7 @@
 /**
  * End-to-end tests against a real PostgreSQL database.
  *
- *   TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/supabase_lite_test pnpm test
+ *   TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/lightbase_test pnpm test
  *
  * Skipped automatically when the database is unreachable.
  */
@@ -33,7 +33,7 @@ async function dbAvailable(): Promise<boolean> {
 
 const available = await dbAvailable()
 
-describe.skipIf(!available)('Supabase Lite API (integration)', () => {
+describe.skipIf(!available)('Lightbase API (integration)', () => {
   let server: http.Server
   let base: string
   let stopRealtime: () => Promise<void>
@@ -332,7 +332,7 @@ describe.skipIf(!available)('Supabase Lite API (integration)', () => {
 
   it('accepts custom API keys and revokes them', async () => {
     const created = await platform('POST', `/platform/projects/${project.id}/api-keys`, { name: 'backend', role: 'service_role' })
-    expect(created.body.key).toMatch(/^sl_sk_/)
+    expect(created.body.key).toMatch(/^lb_sk_/)
     const r = await rest(project, 'GET', '/todos', { key: created.body.key })
     expect(r.body).toHaveLength(4)
     await platform('DELETE', `/platform/projects/${project.id}/api-keys/${created.body.id}`)

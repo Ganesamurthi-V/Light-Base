@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { queryOne } from '../database/pool.js'
-import { NotFoundError } from '@supabase-lite/core'
-import type { Project } from '@supabase-lite/core'
+import { NotFoundError } from '@lightbase/core'
+import type { Project } from '@lightbase/core'
 
 declare global {
   namespace Express {

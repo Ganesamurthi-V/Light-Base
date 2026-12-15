@@ -46,7 +46,7 @@ export const config = {
   storageRegion: optional('STORAGE_REGION', 'us-east-1'),
   storageAccessKey: optional('STORAGE_ACCESS_KEY', 'minioadmin'),
   storageSecretKey: optional('STORAGE_SECRET_KEY', 'minioadmin'),
-  storageBucket: optional('STORAGE_BUCKET', 'supabase-lite'),
+  storageBucket: optional('STORAGE_BUCKET', 'lightbase'),
   storageMaxFileSize: parseInt(optional('STORAGE_MAX_FILE_SIZE', String(50 * 1024 * 1024)), 10),
 
   // URLs

@@ -15,8 +15,8 @@ import {
   createTableSpec, createTableSql, columnSpec, addColumnSql, alterColumnSpec, alterColumnSql,
   policySpec, createPolicySql, dropPolicySql,
 } from './ddl.js'
-import { BadRequestError, NotFoundError } from '@supabase-lite/core'
-import type { Project } from '@supabase-lite/core'
+import { BadRequestError, NotFoundError } from '@lightbase/core'
+import type { Project } from '@lightbase/core'
 
 /**
  * Dashboard-only endpoints for managing one project:
@@ -313,7 +313,7 @@ projectAdminRouter.post('/api-keys', async (req, res) => {
     name: z.string().trim().min(1).max(60),
     role: z.enum(['anon', 'service_role']),
   }).parse(req.body)
-  const key = `sl_${body.role === 'service_role' ? 'sk' : 'pk'}_${randomToken(24)}`
+  const key = `lb_${body.role === 'service_role' ? 'sk' : 'pk'}_${randomToken(24)}`
   const row = await queryOne(
     `INSERT INTO api_keys (project_id, name, key_prefix, key_hash, role)
      VALUES ($1, $2, $3, $4, $5)

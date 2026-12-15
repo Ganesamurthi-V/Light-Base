@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { BadRequestError } from '@supabase-lite/core'
+import { BadRequestError } from '@lightbase/core'
 import { ident, quoteIdent, quoteLiteral } from '../lib/sql.js'
 import { projectRoles } from './roles.js'
 

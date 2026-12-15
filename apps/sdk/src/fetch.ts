@@ -1,11 +1,11 @@
-import type { Fetch, SLError } from './types.js'
+import type { Fetch, LBError } from './types.js'
 
 export interface Result<T> {
   data: T | null
-  error: SLError | null
+  error: LBError | null
 }
 
-export async function parseError(res: Response): Promise<SLError> {
+export async function parseError(res: Response): Promise<LBError> {
   let body: any = null
   try {
     body = await res.json()
@@ -20,7 +20,7 @@ export async function parseError(res: Response): Promise<SLError> {
   }
 }
 
-export function networkError(e: unknown): SLError {
+export function networkError(e: unknown): LBError {
   return { message: e instanceof Error ? e.message : String(e), code: 'NETWORK_ERROR', status: 0 }
 }
 

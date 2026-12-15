@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import type { Request, Response } from 'express'
-import { AppError, BadRequestError, NotFoundError } from '@supabase-lite/core'
+import { AppError, BadRequestError, NotFoundError } from '@lightbase/core'
 import {
   parseRequest, parseFilters, parseSelect, selectRows, insertRows, updateRows, deleteRows, callFunction,
 } from './queryEngine.js'

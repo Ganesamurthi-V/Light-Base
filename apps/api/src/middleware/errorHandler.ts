@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import { ZodError } from 'zod'
 import multer from 'multer'
-import { AppError, ValidationError } from '@supabase-lite/core'
+import { AppError, ValidationError } from '@lightbase/core'
 
 // PostgreSQL SQLSTATE → HTTP status
 const PG_STATUS: Record<string, number> = {

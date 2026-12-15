@@ -70,13 +70,13 @@ export function ColumnModal({ projectId, table, column, tables, open, onClose, o
         <div className="grid grid-cols-2 gap-4">
           <Field label="Name"><input className="input font-mono" value={name} onChange={e => setName(e.target.value)} required /></Field>
           <Field label="Type" hint={column ? 'Changing type casts existing data with USING col::type.' : undefined}>
-            <input className="input font-mono" list="sl-col-types-2" value={type} onChange={e => setType(e.target.value)} required />
-            <datalist id="sl-col-types-2">{COLUMN_TYPES.map(t => <option key={t} value={t} />)}</datalist>
+            <input className="input font-mono" list="lb-col-types-2" value={type} onChange={e => setType(e.target.value)} required />
+            <datalist id="lb-col-types-2">{COLUMN_TYPES.map(t => <option key={t} value={t} />)}</datalist>
           </Field>
         </div>
         <Field label="Default value" hint="A SQL expression, e.g. now() or 'draft'">
-          <input className="input font-mono" list="sl-def-col" value={def} onChange={e => setDef(e.target.value)} placeholder="NULL" />
-          <datalist id="sl-def-col">{(DEFAULT_SUGGESTIONS[type] ?? []).map(d => <option key={d} value={d} />)}</datalist>
+          <input className="input font-mono" list="lb-def-col" value={def} onChange={e => setDef(e.target.value)} placeholder="NULL" />
+          <datalist id="lb-def-col">{(DEFAULT_SUGGESTIONS[type] ?? []).map(d => <option key={d} value={d} />)}</datalist>
         </Field>
         {!column && (
           <Field label="Foreign key">

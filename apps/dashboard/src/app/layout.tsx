@@ -3,7 +3,7 @@ import './globals.css'
 import { Toaster } from '@/components/Toaster'
 
 export const metadata: Metadata = {
-  title: 'Supabase Lite',
+  title: 'Lightbase',
   description: 'Self-hosted open-source Backend-as-a-Service',
   icons: { icon: '/favicon.svg' },
 }

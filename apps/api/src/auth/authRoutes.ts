@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import * as authService from './authService.js'
-import { BadRequestError } from '@supabase-lite/core'
+import { BadRequestError } from '@lightbase/core'
 import { resolveProject } from '../middleware/resolveProject.js'
 import { apiContext, requireRole, requireUser } from '../middleware/apiContext.js'
 import { rateLimit } from '../middleware/rateLimit.js'

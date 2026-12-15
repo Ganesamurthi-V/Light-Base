@@ -6,7 +6,7 @@ import { config } from '../config.js'
 import { signPlatformToken } from '../auth/tokens.js'
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth.js'
 import { rateLimit } from '../middleware/rateLimit.js'
-import { ConflictError, ForbiddenError, UnauthorizedError } from '@supabase-lite/core'
+import { ConflictError, ForbiddenError, UnauthorizedError } from '@lightbase/core'
 
 export interface PlatformUserRow {
   id: string

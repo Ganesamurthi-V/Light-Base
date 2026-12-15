@@ -2,7 +2,7 @@ import pg from 'pg'
 import { config } from '../config.js'
 import { quoteIdent } from '../lib/sql.js'
 import { authenticatorPassword, projectRoles } from '../projects/roles.js'
-import type { Project, RequestRole } from '@supabase-lite/core'
+import type { Project, RequestRole } from '@lightbase/core'
 
 const { Pool, Client } = pg
 

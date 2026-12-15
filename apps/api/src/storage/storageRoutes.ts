@@ -12,8 +12,8 @@ import { signStorageToken, verifyStorageToken } from '../auth/tokens.js'
 import { storage } from './drivers.js'
 import {
   BadRequestError, ConflictError, ForbiddenError, NotFoundError, PayloadTooLargeError, UnauthorizedError,
-} from '@supabase-lite/core'
-import type { StorageBucket, StorageObject } from '@supabase-lite/core'
+} from '@lightbase/core'
+import type { StorageBucket, StorageObject } from '@lightbase/core'
 
 export const storageRouter = Router({ mergeParams: true })
 storageRouter.use(resolveProject)

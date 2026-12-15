@@ -1,4 +1,4 @@
-# Supabase Lite — full stack.
+# Lightbase — full stack.
 #   cp .env.example .env   # set JWT_SECRET and POSTGRES_PASSWORD at least
 #   docker compose up -d --build
 # Dashboard: http://localhost:3000   API: http://localhost:3001
@@ -10,13 +10,13 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_DB: ${POSTGRES_DB:-supabase_lite}
+      POSTGRES_DB: ${POSTGRES_DB:-lightbase}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"   # project owners can connect directly
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-supabase_lite}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-lightbase}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -46,7 +46,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-supabase_lite}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-lightbase}
       DATABASE_PUBLIC_HOST: ${DATABASE_PUBLIC_HOST:-localhost}
       DATABASE_PUBLIC_PORT: ${POSTGRES_PORT:-5432}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
@@ -57,7 +57,7 @@ services:
       STORAGE_REGION: us-east-1
       STORAGE_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       STORAGE_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
-      STORAGE_BUCKET: ${STORAGE_BUCKET:-supabase-lite}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-lightbase}
       STORAGE_MAX_FILE_SIZE: ${STORAGE_MAX_FILE_SIZE:-52428800}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@localhost}

@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { verifyPlatformToken } from '../auth/tokens.js'
-import { UnauthorizedError } from '@supabase-lite/core'
+import { UnauthorizedError } from '@lightbase/core'
 
 export interface PlatformUser {
   id: string

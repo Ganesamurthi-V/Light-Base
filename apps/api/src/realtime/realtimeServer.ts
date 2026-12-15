@@ -10,7 +10,7 @@ import { getPrimaryKey, getTableMeta } from '../database/introspection.js'
 import { quoteIdent } from '../lib/sql.js'
 import { pool, queryOne } from '../database/pool.js'
 import { parseCondition } from '../database/queryEngine.js'
-import type { Project, RealtimeChangeType } from '@supabase-lite/core'
+import type { Project, RealtimeChangeType } from '@lightbase/core'
 
 /*
  * Protocol (JSON messages over /realtime/v1/websocket?project_id=…&apikey=…[&token=<user jwt>])
@@ -31,7 +31,7 @@ import type { Project, RealtimeChangeType } from '@supabase-lite/core'
  */
 
 const { Client } = pg
-const CHANNEL = 'supabase_lite_changes'
+const CHANNEL = 'lightbase_changes'
 
 interface Subscription {
   id: string
@@ -322,10 +322,10 @@ export async function setRealtimeEnabled(schema: string, table: string, enabled:
   const exists = await queryOne('SELECT 1 FROM pg_tables WHERE schemaname = $1 AND tablename = $2', [schema, table])
   if (!exists) throw new Error(`Table "${table}" not found`)
   const target = `${quoteIdent(schema)}.${quoteIdent(table)}`
-  await pool.query(`DROP TRIGGER IF EXISTS __sl_realtime ON ${target}`)
+  await pool.query(`DROP TRIGGER IF EXISTS __lb_realtime ON ${target}`)
   if (enabled) {
     await pool.query(
-      `CREATE TRIGGER __sl_realtime AFTER INSERT OR UPDATE OR DELETE ON ${target}
+      `CREATE TRIGGER __lb_realtime AFTER INSERT OR UPDATE OR DELETE ON ${target}
        FOR EACH ROW EXECUTE FUNCTION realtime.notify_changes()`
     )
   }

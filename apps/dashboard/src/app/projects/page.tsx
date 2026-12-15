@@ -32,7 +32,7 @@ export default function ProjectsPage() {
       <header className="flex items-center justify-between h-16 px-6 md:px-10 border-b-4 border-black">
         <div className="flex items-center gap-3">
           <Logo />
-          <span className="text-sm font-black uppercase tracking-[0.12em]">Supabase Lite</span>
+          <span className="text-sm font-black uppercase tracking-[0.12em]">Lightbase</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline text-xs font-mono mr-2">{user?.email}</span>

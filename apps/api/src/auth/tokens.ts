@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken'
 import { config } from '../config.js'
-import { UnauthorizedError } from '@supabase-lite/core'
-import type { JWTPayload } from '@supabase-lite/core'
+import { UnauthorizedError } from '@lightbase/core'
+import type { JWTPayload } from '@lightbase/core'
 
 // All tokens share one signing secret and are told apart by `type`.
 

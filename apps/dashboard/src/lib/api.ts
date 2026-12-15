@@ -8,7 +8,7 @@ import type {
 export * from './types'
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/+$/, '')
-export const TOKEN_KEY = 'sl_platform_token'
+export const TOKEN_KEY = 'lb_platform_token'
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public body?: any) {

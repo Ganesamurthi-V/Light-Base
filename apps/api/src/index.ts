@@ -25,7 +25,7 @@ async function bootstrap(): Promise<void> {
   httpServer.listen(config.port, () => {
     console.log(`
   ╔══════════════════════════════════════════╗
-  ║       Supabase-Lite API  v${VERSION.padEnd(15)}║
+  ║       Lightbase API  v${VERSION.padEnd(15)}║
   ║  http://localhost:${String(config.port).padEnd(23)}║
   ║  env: ${config.nodeEnv.padEnd(35)}║
   ╚══════════════════════════════════════════╝
