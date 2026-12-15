@@ -1,26 +1,36 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { pool, queryRows, queryOne } from '../database/pool.js'
+import { v4 as uuidv4 } from 'uuid'
+import { pool, queryRows, queryOne, withTransaction } from '../database/pool.js'
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth.js'
-import { NotFoundError, ConflictError, BadRequestError } from '@supabase-lite/core'
+import { invalidateProjectCache } from '../middleware/resolveProject.js'
+import { NotFoundError } from '@supabase-lite/core'
 import type { Project } from '@supabase-lite/core'
-import { randomBytes } from 'crypto'
+import { deprovisionProject, provisionProject, schemaNameFor } from './provisioning.js'
+import { storage } from '../storage/drivers.js'
+import { randomToken } from '../lib/crypto.js'
 
 export const projectsRouter = Router()
+projectsRouter.use(requirePlatformAuth)
+
+// db_password is only returned by GET /:id/database
+const PROJECT_COLUMNS = `id, name, owner_id, db_schema, anon_key, service_role_key, auth_settings, created_at, updated_at`
 
 // ─── List projects for current platform user ──────────────────────────────────
-projectsRouter.get('/', requirePlatformAuth, async (req, res) => {
+projectsRouter.get('/', async (req, res) => {
   const projects = await queryRows<Project>(
-    'SELECT * FROM projects WHERE owner_id = $1 ORDER BY created_at DESC',
+    `SELECT ${PROJECT_COLUMNS},
+            (SELECT count(*)::int FROM auth_users u WHERE u.project_id = projects.id) AS user_count
+     FROM projects WHERE owner_id = $1 ORDER BY created_at DESC`,
     [req.platformUser!.id]
   )
   res.json(projects)
 })
 
 // ─── Get single project ───────────────────────────────────────────────────────
-projectsRouter.get('/:id', requirePlatformAuth, async (req, res) => {
+projectsRouter.get('/:id', async (req, res) => {
   const project = await queryOne<Project>(
-    'SELECT * FROM projects WHERE id = $1 AND owner_id = $2',
+    `SELECT ${PROJECT_COLUMNS} FROM projects WHERE id::text = $1 AND owner_id = $2`,
     [req.params.id, req.platformUser!.id]
   )
   if (!project) throw new NotFoundError('Project')
@@ -28,60 +38,84 @@ projectsRouter.get('/:id', requirePlatformAuth, async (req, res) => {
 })
 
 // ─── Create project ───────────────────────────────────────────────────────────
-projectsRouter.post('/', requirePlatformAuth, async (req, res) => {
-  const body = z.object({
-    name: z.string().min(1).max(60),
-  }).parse(req.body)
+projectsRouter.post('/', async (req, res) => {
+  const body = z.object({ name: z.string().trim().min(1).max(60) }).parse(req.body)
 
-  // Use project id as schema name prefix for isolation
-  const result = await pool.query<Project>(
-    `INSERT INTO projects (name, owner_id, db_schema)
-     VALUES ($1, $2, $3)
-     RETURNING *`,
-    [body.name, req.platformUser!.id, 'public']
-  )
+  const id = uuidv4()
+  const schema = schemaNameFor(id)
+  const dbPassword = randomToken(24)
 
-  const project = result.rows[0]
-
-  // Create schema if not public
-  // For simplicity in v1 we use the public schema with table prefixing
-  // In v2+ each project gets its own pg schema for true isolation
+  const project = await withTransaction(async (client) => {
+    const result = await client.query<Project>(
+      `INSERT INTO projects (id, name, owner_id, db_schema, db_password)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING ${PROJECT_COLUMNS}`,
+      [id, body.name, req.platformUser!.id, schema, dbPassword]
+    )
+    await provisionProject(client, { id, db_schema: schema, db_password: dbPassword })
+    return result.rows[0]
+  })
 
   res.status(201).json(project)
 })
 
 // ─── Update project ───────────────────────────────────────────────────────────
-projectsRouter.patch('/:id', requirePlatformAuth, async (req, res) => {
-  const body = z.object({ name: z.string().min(1).max(60) }).parse(req.body)
+projectsRouter.patch('/:id', async (req, res) => {
+  const body = z.object({
+    name: z.string().trim().min(1).max(60).optional(),
+    auth_settings: z.object({
+      disable_signup: z.boolean().optional(),
+      email_confirm_required: z.boolean().optional(),
+      site_url: z.string().url().optional(),
+      jwt_expiry: z.number().int().min(300).max(60 * 60 * 24 * 7).optional(),
+      password_min_length: z.number().int().min(6).max(72).optional(),
+    }).optional(),
+  }).parse(req.body)
 
   const result = await pool.query<Project>(
-    `UPDATE projects SET name = $1 WHERE id = $2 AND owner_id = $3 RETURNING *`,
-    [body.name, req.params.id, req.platformUser!.id]
+    `UPDATE projects
+     SET name = coalesce($1, name),
+         auth_settings = auth_settings || coalesce($2::jsonb, '{}'::jsonb)
+     WHERE id::text = $3 AND owner_id = $4
+     RETURNING ${PROJECT_COLUMNS}`,
+    [body.name ?? null, body.auth_settings ? JSON.stringify(body.auth_settings) : null, req.params.id, req.platformUser!.id]
   )
   if (result.rows.length === 0) throw new NotFoundError('Project')
+  invalidateProjectCache(req.params.id)
   res.json(result.rows[0])
 })
 
 // ─── Delete project ───────────────────────────────────────────────────────────
-projectsRouter.delete('/:id', requirePlatformAuth, async (req, res) => {
-  const result = await pool.query(
-    'DELETE FROM projects WHERE id = $1 AND owner_id = $2',
+projectsRouter.delete('/:id', async (req, res) => {
+  const project = await queryOne<Project>(
+    'SELECT id, db_schema FROM projects WHERE id::text = $1 AND owner_id = $2',
     [req.params.id, req.platformUser!.id]
   )
-  if (result.rowCount === 0) throw new NotFoundError('Project')
+  if (!project) throw new NotFoundError('Project')
+
+  const objects = await queryRows<{ storage_key: string }>(
+    'SELECT storage_key FROM storage_objects WHERE project_id = $1', [project.id]
+  )
+  await storage.delete(objects.map(o => o.storage_key)).catch(err =>
+    console.error('[projects] failed to delete storage objects:', err.message))
+
+  await pool.query('DELETE FROM projects WHERE id = $1', [project.id])
+  await deprovisionProject(project.id, project.db_schema)
+  invalidateProjectCache(project.id)
   res.json({ message: 'Project deleted' })
 })
 
 // ─── Rotate API keys ──────────────────────────────────────────────────────────
-projectsRouter.post('/:id/rotate-keys', requirePlatformAuth, async (req, res) => {
+projectsRouter.post('/:id/rotate-keys', async (req, res) => {
   const result = await pool.query<Project>(
     `UPDATE projects
      SET anon_key = encode(gen_random_bytes(32), 'hex'),
          service_role_key = encode(gen_random_bytes(32), 'hex')
-     WHERE id = $1 AND owner_id = $2
-     RETURNING *`,
+     WHERE id::text = $1 AND owner_id = $2
+     RETURNING ${PROJECT_COLUMNS}`,
     [req.params.id, req.platformUser!.id]
   )
   if (result.rows.length === 0) throw new NotFoundError('Project')
+  invalidateProjectCache(req.params.id)
   res.json(result.rows[0])
 })

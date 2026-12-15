@@ -61,3 +61,13 @@ export async function runMigrations(): Promise<void> {
 
   console.log(`[migrations] Applied ${pending.length} migration(s)`)
 }
+
+// Allow `node dist/database/migrations/runner.js` (pnpm migrate)
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  runMigrations()
+    .then(() => pool.end())
+    .catch((err) => {
+      console.error(err)
+      process.exit(1)
+    })
+}

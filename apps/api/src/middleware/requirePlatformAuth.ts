@@ -1,7 +1,12 @@
 import type { Request, Response, NextFunction } from 'express'
-import { verifyPlatformToken } from '../platform/platformAuthRoutes.js'
+import { verifyPlatformToken } from '../auth/tokens.js'
 import { UnauthorizedError } from '@supabase-lite/core'
-import type { PlatformUser } from '../platform/platformAuthRoutes.js'
+
+export interface PlatformUser {
+  id: string
+  email: string
+  role: string
+}
 
 declare global {
   namespace Express {
@@ -16,11 +21,6 @@ export function requirePlatformAuth(req: Request, _res: Response, next: NextFunc
   if (!auth?.startsWith('Bearer ')) throw new UnauthorizedError()
 
   const payload = verifyPlatformToken(auth.slice(7))
-  req.platformUser = {
-    id: payload.sub,
-    email: payload.email,
-    role: payload.role,
-    created_at: '',
-  }
+  req.platformUser = { id: payload.sub, email: payload.email, role: payload.role }
   next()
 }

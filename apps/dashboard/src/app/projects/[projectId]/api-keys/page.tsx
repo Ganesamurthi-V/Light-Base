@@ -1,160 +1,117 @@
 'use client'
-import { useParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { projectsApi, type Project } from '@/lib/api'
-import { Key, Copy, RefreshCw, Eye, EyeOff, Check } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Plus, Trash2, RotateCcw, AlertTriangle } from 'lucide-react'
+import { adminApi, projectsApi, type ApiKeyRow } from '@/lib/api'
+import { useProject } from '@/components/ProjectContext'
+import { CopyField, ErrorBox, Field, Loading, PageHeader, Section } from '@/components/ui'
+import { Modal } from '@/components/Modal'
+import { confirm } from '@/components/Confirm'
+import { toast } from '@/lib/toast'
+import { formatDate, timeAgo } from '@/lib/format'
 
 export default function ApiKeysPage() {
-  const { projectId } = useParams<{ projectId: string }>()
-  const [project, setProject] = useState<Project | null>(null)
-  const [rotating, setRotating] = useState(false)
-  const [showService, setShowService] = useState(false)
-  const [copied, setCopied] = useState<string | null>(null)
+  const { project, reload } = useProject()
+  const [keys, setKeys] = useState<ApiKeyRow[] | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [creating, setCreating] = useState(false)
+  const [created, setCreated] = useState<string | null>(null)
 
-  useEffect(() => {
-    projectsApi.get(projectId).then(setProject)
-  }, [projectId])
+  const load = useCallback(async () => {
+    if (!project) return
+    try { setKeys(await adminApi(project.id).apiKeys()) } catch (e) { setError(e) }
+  }, [project])
+  useEffect(() => { load() }, [load])
 
-  async function rotateKeys() {
-    if (!confirm('Rotate API keys? All existing keys will stop working immediately.')) return
-    setRotating(true)
-    try {
-      setProject(await projectsApi.rotateKeys(projectId))
-    } finally {
-      setRotating(false)
-    }
+  async function rotate() {
+    const ok = await confirm({ title: 'Rotate project keys?', danger: true, confirmText: 'Rotate keys',
+      message: 'New anon and service keys are generated. Apps using the current keys stop working until you update them. Custom keys are not affected.' })
+    if (!ok) return
+    try { await projectsApi.rotateKeys(project!.id); await reload(); toast.success('Keys rotated') } catch (e) { toast.error(e) }
   }
 
-  function copy(text: string, id: string) {
-    navigator.clipboard.writeText(text)
-    setCopied(id)
-    setTimeout(() => setCopied(null), 2000)
+  async function revoke(k: ApiKeyRow) {
+    if (!await confirm({ title: `Revoke ${k.name}?`, danger: true, confirmText: 'Revoke', message: 'Requests using this key fail immediately.' })) return
+    try { await adminApi(project!.id).revokeApiKey(k.id); toast.success('Key revoked'); load() } catch (e) { toast.error(e) }
   }
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
-  const projectUrl = `${API_URL}/v1/projects/${projectId}`
-
+  if (!project) return null
   return (
-    <div className="p-6 max-w-3xl">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Key size={18} className="text-brand-400" /> API Keys
-          </h1>
-          <p className="text-sm text-neutral-400 mt-0.5">Use these to connect your app to this project</p>
-        </div>
-        <button className="btn-secondary text-xs" onClick={rotateKeys} disabled={rotating}>
-          <RefreshCw size={13} className={rotating ? 'animate-spin' : ''} />
-          Rotate keys
-        </button>
-      </div>
-
-      <div className="space-y-4">
-        {/* Project URL */}
-        <KeyCard
-          label="Project URL"
-          description="The base URL for all API calls"
-          value={projectUrl}
-          id="url"
-          copied={copied}
-          onCopy={copy}
-          mono
-        />
-
-        {/* Anon key */}
-        <KeyCard
-          label="Anon / Public key"
-          description="Safe to use in browser clients. Respects Row Level Security policies."
-          value={project?.anon_key ?? ''}
-          id="anon"
-          copied={copied}
-          onCopy={copy}
-          badge="anon"
-          mono
-        />
-
-        {/* Service role key */}
-        <div className="card p-5">
-          <div className="flex items-start justify-between mb-3">
+    <>
+      <PageHeader index="10. Credentials" title="API Keys" description="Keys identify your project. Without a user token the anon key acts as the anon role; the service key bypasses row level security." />
+      <div className="p-6 md:p-8 space-y-8 max-w-5xl">
+        <Section index="A." title="Project keys" actions={<button className="btn-secondary btn-sm" onClick={rotate}><RotateCcw size={13} /> Rotate</button>}>
+          <div className="space-y-5">
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-sm font-medium text-white">Service Role key</span>
-                <span className="badge-red text-[10px]">secret</span>
-              </div>
-              <p className="text-xs text-neutral-500">
-                Bypasses RLS. Never expose in client-side code. Use only in server environments.
-              </p>
+              <div className="flex items-center gap-2 mb-1"><p className="label !mb-0">anon</p><span className="badge-green">public</span></div>
+              <CopyField value={project.anon_key} />
+              <p className="hint mt-1">Safe to use in browsers and mobile apps when RLS is enabled on your tables.</p>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-1"><p className="label !mb-0">service_role</p><span className="badge-red">secret</span></div>
+              <CopyField value={project.service_role_key} secret />
+              <p className="hint mt-1 flex items-center gap-1"><AlertTriangle size={12} className="text-swiss-accent" /> Bypasses RLS and can manage users. Only use it on a server; never ship it to a client.</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 bg-neutral-800 border border-neutral-700 rounded-md px-3 py-2 font-mono text-xs text-neutral-300 truncate">
-              {showService ? project?.service_role_key ?? '' : '•'.repeat(64)}
+        </Section>
+
+        <Section index="B." title="Custom keys" description="Named keys you can revoke one at a time, e.g. one per service or environment."
+          actions={<button className="btn-primary btn-sm" onClick={() => setCreating(true)}><Plus size={13} /> New key</button>}>
+          <ErrorBox error={error} />
+          {!keys ? <Loading /> : keys.length === 0 ? <p className="hint">No custom keys.</p> : (
+            <div className="border-2 border-black overflow-x-auto -m-px">
+              <table className="data-table">
+                <thead><tr><th>Name</th><th>Key</th><th>Role</th><th>Last used</th><th>Created</th><th /></tr></thead>
+                <tbody>
+                  {keys.map(k => (
+                    <tr key={k.id}>
+                      <td className="font-bold text-sm">{k.name}</td>
+                      <td className="font-mono text-xs">{k.key_prefix}…</td>
+                      <td>{k.role === 'service_role' ? <span className="badge-red">service_role</span> : <span className="badge-green">anon</span>}</td>
+                      <td className="text-xs">{timeAgo(k.last_used_at)}</td>
+                      <td className="text-xs">{formatDate(k.created_at)}</td>
+                      <td className="text-right"><button className="btn-icon btn-ghost" onClick={() => revoke(k)} aria-label={`Revoke ${k.name}`}><Trash2 size={13} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <button
-              className="btn-secondary p-2"
-              onClick={() => setShowService(v => !v)}
-              title={showService ? 'Hide' : 'Reveal'}
-            >
-              {showService ? <EyeOff size={14} /> : <Eye size={14} />}
-            </button>
-            <button
-              className="btn-secondary p-2"
-              onClick={() => copy(project?.service_role_key ?? '', 'service')}
-              title="Copy"
-            >
-              {copied === 'service' ? <Check size={14} className="text-brand-400" /> : <Copy size={14} />}
-            </button>
-          </div>
-        </div>
-
-        {/* Quick start */}
-        <div className="card p-5">
-          <p className="text-xs font-medium text-neutral-400 mb-3">Quick start</p>
-          <pre className="text-xs font-mono text-neutral-300 bg-neutral-800 rounded-md p-4 overflow-x-auto">{`import { createClient } from '@supabase-lite/sdk'
-
-const sl = createClient('${projectUrl}', '${project?.anon_key ?? '<anon_key>'}', {
-  projectId: '${projectId}'
-})
-
-// Query your data
-const { data, error } = await sl.from('todos').select('*').eq('done', false)
-
-// Auth
-await sl.auth.signInWithPassword('user@example.com', 'password')`}
-          </pre>
-        </div>
+          )}
+        </Section>
       </div>
-    </div>
+      <CreateKeyModal open={creating} projectId={project.id} onClose={() => setCreating(false)} onCreated={k => { setCreated(k); load() }} />
+      <Modal open={!!created} onClose={() => setCreated(null)} eyebrow="Copy it now" title="Your new key"
+        footer={<button className="btn-primary" onClick={() => setCreated(null)}>Done</button>}>
+        <p className="text-sm mb-3">This is the only time the full key is shown. Only its hash is stored.</p>
+        {created && <CopyField value={created} />}
+      </Modal>
+    </>
   )
 }
 
-function KeyCard({
-  label, description, value, id, copied, onCopy, badge, mono
-}: {
-  label: string
-  description: string
-  value: string
-  id: string
-  copied: string | null
-  onCopy: (v: string, id: string) => void
-  badge?: string
-  mono?: boolean
-}) {
+function CreateKeyModal({ open, projectId, onClose, onCreated }: { open: boolean; projectId: string; onClose: () => void; onCreated: (key: string) => void }) {
+  const [name, setName] = useState('')
+  const [role, setRole] = useState<'anon' | 'service_role'>('anon')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (open) { setName(''); setRole('anon') } }, [open])
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try { const r = await adminApi(projectId).createApiKey(name, role); onClose(); onCreated(r.key) } catch (err) { toast.error(err) } finally { setBusy(false) }
+  }
   return (
-    <div className="card p-5">
-      <div className="flex items-center gap-2 mb-1">
-        <span className="text-sm font-medium text-white">{label}</span>
-        {badge && <span className="badge-gray text-[10px]">{badge}</span>}
-      </div>
-      <p className="text-xs text-neutral-500 mb-3">{description}</p>
-      <div className="flex items-center gap-2">
-        <div className={`flex-1 bg-neutral-800 border border-neutral-700 rounded-md px-3 py-2 text-xs text-neutral-300 truncate ${mono ? 'font-mono' : ''}`}>
-          {value}
-        </div>
-        <button className="btn-secondary p-2" onClick={() => onCopy(value, id)}>
-          {copied === id ? <Check size={14} className="text-brand-400" /> : <Copy size={14} />}
-        </button>
-      </div>
-    </div>
+    <Modal open={open} onClose={onClose} size="sm" eyebrow="API keys" title="New key"
+      footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" form="key-form" disabled={busy || !name}>Create</button></>}>
+      <form id="key-form" onSubmit={submit} className="space-y-4">
+        <Field label="Name"><input className="input" required value={name} onChange={e => setName(e.target.value)} placeholder="mobile-app" /></Field>
+        <Field label="Role">
+          <div className="grid grid-cols-2 border-2 border-black">
+            {(['anon', 'service_role'] as const).map(r => (
+              <button type="button" key={r} onClick={() => setRole(r)} className={`h-10 font-mono text-xs border-r-2 last:border-r-0 border-black ${role === r ? 'bg-black text-white' : 'hover:bg-swiss-muted'}`}>{r}</button>
+            ))}
+          </div>
+        </Field>
+      </form>
+    </Modal>
   )
 }

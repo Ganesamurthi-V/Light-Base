@@ -1,24 +1,33 @@
 /** @type {import('tailwindcss').Config} */
+// Design tokens — Swiss International Style.
+// Change the palette here; components only use the semantic names below.
 export default {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        brand: {
-          50:  '#edfaf5',
-          100: '#d2f4e6',
-          200: '#a8e9cf',
-          300: '#6fd8b4',
-          400: '#37c093',
-          500: '#18a678',
-          600: '#0d8762',
-          700: '#0b6c4f',
-          800: '#0b5540',
-          900: '#0a4635',
+        swiss: {
+          bg: '#FFFFFF',
+          fg: '#000000',
+          muted: '#F2F2F2',
+          line: '#000000',
+          soft: '#D9D9D9',      // hairlines inside dense tables
+          dim: '#5C5C5C',       // secondary text (AA on white)
+          accent: '#FF3000',
+          'accent-dark': '#D42800', // red text on white (AA)
+          ok: '#0B7A3E',
+          warn: '#9A6700',
         },
       },
       fontFamily: {
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        sans: ['Inter', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
+        mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'monospace'],
+      },
+      borderRadius: {
+        none: '0', DEFAULT: '0', sm: '0', md: '0', lg: '0', xl: '0', full: '9999px',
+      },
+      letterSpacing: {
+        label: '0.14em',
       },
     },
   },

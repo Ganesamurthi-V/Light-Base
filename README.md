@@ -1,235 +1,189 @@
 # Supabase Lite
 
-An open-source, self-hosted Backend-as-a-Service built on PostgreSQL.
-Gives you a database, auth, file storage, realtime, and auto-CRUD REST API — all in one deployable stack.
+A self-hosted Backend-as-a-Service built on PostgreSQL. Create a project in the dashboard and you get:
 
-## Architecture
+- **A Postgres database:** an isolated schema with its own roles, a direct connection string, a SQL editor and a visual table editor.
+- **An instant REST API:** PostgREST-style CRUD for every table, plus filters, ordering, pagination, counts, upserts, foreign-key embedding and RPC for your SQL functions.
+- **Row level security:** real Postgres policies, with `auth.uid()`, `auth.role()` and `auth.jwt()` available inside them.
+- **Auth:** email/password sign-up, JWT sessions with rotating refresh tokens, email confirmation, password recovery, bans and admin user management.
+- **Storage:** public and private buckets, signed URLs, size and MIME limits, and per-user ownership. Files go to the local disk or any S3-compatible service.
+- **Realtime:** INSERT/UPDATE/DELETE events over WebSocket. Delivery is RLS-aware: a client receives only rows it is allowed to select.
+- **Observability:** request logs, usage overview, and custom revocable API keys.
+- **A TypeScript SDK** (`@supabase-lite/sdk`) with an API close to `supabase-js`.
 
 ```
-Dashboard (Next.js :3000)
-        │
-        ▼
-   Nginx (:80)
-        │
-   ┌────┴────┐
-   ▼         ▼
-API (NestJS  Dashboard
-  :3001)
-   │
-   ├── /platform/auth       ← Dashboard login
-   ├── /platform/projects   ← Project management
-   ├── /v1/projects/:id/auth     ← Per-project auth
-   ├── /v1/projects/:id/rest/v1  ← Auto-CRUD API
-   ├── /v1/projects/:id/storage  ← File storage
-   └── /realtime/v1/websocket   ← Live changes
-        │
-   ┌────┴──────────┐
-   ▼               ▼
-PostgreSQL        MinIO
-(port 5432)     (port 9000)
-        │
-      Redis
-    (port 6379)
+apps/
+  api/        Express + TypeScript API (platform, REST, auth, storage, realtime)
+  dashboard/  Next.js 14 dashboard
+  sdk/        Client SDK
+packages/
+  core/       Shared types and errors
+infrastructure/nginx/  Optional reverse proxy config
 ```
 
-## Quick Start
-
-### 1. Clone and configure
+## Quick start (Docker)
 
 ```bash
-git clone https://github.com/yourusername/supabase-lite.git
-cd supabase-lite
 cp .env.example .env
+# set at least:
+#   POSTGRES_PASSWORD=<anything>
+#   JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('hex'))")
+docker compose up -d --build
 ```
 
-Edit `.env` — the only required change is a strong `JWT_SECRET`:
+| Service   | URL                                   |
+|-----------|---------------------------------------|
+| Dashboard | http://localhost:3000                 |
+| API       | http://localhost:3001                 |
+| Postgres  | localhost:5432 (per-project logins)   |
+| MinIO     | http://localhost:9001 (console)       |
+
+Open the dashboard and register. **The first account becomes the admin.** Set `PLATFORM_ALLOW_SIGNUP=false` afterwards to close sign-ups, or pre-seed an admin with `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`.
+
+The dashboard bundle has the API URL baked in at build time (`API_PUBLIC_URL`, passed as the `NEXT_PUBLIC_API_URL` build arg). For a single origin, run `docker compose --profile proxy up -d`: nginx then serves everything on `:8080`. Build the dashboard with `API_PUBLIC_URL=http://<host>:8080`.
+
+## Local development
+
+Requirements: Node 20+, pnpm 10, and PostgreSQL 14+ with a user that has `CREATEROLE`.
 
 ```bash
-# Generate a secure secret:
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+pnpm install
+cp .env.example .env        # set DATABASE_URL and JWT_SECRET
+pnpm --filter @supabase-lite/core build
+pnpm --filter @supabase-lite/api dev        # http://localhost:3001 (runs migrations on start)
+pnpm --filter @supabase-lite/dashboard dev  # http://localhost:3000
 ```
 
-### 2. Start everything
+By default, storage uses the local disk (`STORAGE_DRIVER=local`, `./data/storage`). Set `STORAGE_DRIVER=s3` and the `STORAGE_*` variables to use MinIO, S3, R2 or similar. Without `RESEND_API_KEY`, confirmation and recovery links are printed to the API log.
 
-```bash
-docker compose up -d
+## How isolation works
+
+Every project gets its own schema, `proj_<id>`, and four Postgres roles:
+
+| Role                    | Purpose |
+|-------------------------|---------|
+| `proj_<id>_owner`       | Owns the schema. Used for the SQL editor, DDL, the service key and direct connections (password shown in Settings) |
+| `proj_<id>_anon`        | What requests with the anon key run as |
+| `proj_<id>_authenticated` | What requests with a user's access token run as |
+| `proj_<id>_authenticator` | Login role for API connection pools. It switches to anon or authenticated per request with `SET LOCAL ROLE` |
+
+Each REST request runs in a transaction, as the right role, with these set:
+
+- the JWT claims (`request.jwt.claims`)
+- `search_path`
+- a statement timeout
+
+That means RLS policies, grants and `auth.uid()` behave as they do in Postgres itself. A project's roles cannot see other projects' schemas or the platform tables. `public` is locked down too.
+
+## API
+
+Base URL: `http://<api>/v1/projects/<project_id>`. Every request carries an `apikey` header (or the `?apikey=` query parameter): the anon key, the service key, or a custom key. Signed-in users also send `Authorization: Bearer <access_token>`.
+
+### REST — `/rest/v1`
+
+```
+GET    /rest/v1/todos?select=id,title,owner:profiles(name)&done=eq.false&order=id.desc&limit=10
+POST   /rest/v1/todos                     body: object or array    Prefer: return=representation
+POST   /rest/v1/todos?on_conflict=id      Prefer: resolution=merge-duplicates   (upsert)
+PATCH  /rest/v1/todos?id=eq.1
+DELETE /rest/v1/todos?id=eq.1
+POST   /rest/v1/rpc/my_function           body: named arguments
 ```
 
-This starts: PostgreSQL, Redis, MinIO, the API, and the Dashboard.
+- **Filter operators:** `eq neq gt gte lt lte like ilike is in cs cd`, plus `not.<op>`. Combine them with `or=(a.eq.1,b.gt.2)` and `and=(…)`.
+- **Count:** `Prefer: count=exact` returns `Content-Range`.
+- **Single object:** `Accept: application/vnd.pgrst.object+json` returns one object. It answers 406 if the result is not exactly one row.
 
-### 3. Open the dashboard
+### Auth — `/auth`
 
-Navigate to **http://localhost:3000** and register your first account.
-The first registered user automatically becomes admin.
+| Endpoint | |
+|---|---|
+| `POST /signup` | `{ email, password, data? }` |
+| `POST /token?grant_type=password` | `{ email, password }` |
+| `POST /token?grant_type=refresh_token` | `{ refresh_token }` (rotating; reuse revokes the family) |
+| `GET/PUT /user` | Current user / update email, password, metadata |
+| `POST /logout` | Body `{ "scope": "global" }` signs out everywhere |
+| `POST /recover`, `POST /resend`, `POST /verify`, `GET /verify` | Email flows |
+| `/admin/users` | List, create, update (ban, confirm, metadata) and delete. Service role only |
 
-### 4. Create a project
+### Storage — `/storage`
 
-Click **New project**, give it a name, and you'll get:
-- A database schema
-- An anon key and service role key
-- Auth, storage, realtime, and a REST API — all ready to use
+- **Buckets:** `GET|POST /buckets`, `PUT|DELETE /buckets/:id`, `POST /buckets/:id/empty`
+- **Objects:**
+  - Upload: `POST|PUT /object/:bucket/<path>` (multipart `file` or a raw body; `x-upsert: true`)
+  - Download: `GET /object/:bucket/<path>`
+  - Delete: `DELETE /object/:bucket/<path>`
+  - List: `POST /list/:bucket` `{ prefix }`
+  - Move: `POST /object/move`
+- **Signed and public URLs:**
+  - Create a signed URL: `POST /object/sign/:bucket/<path>` `{ expiresIn }`
+  - Fetch a public file: `GET /object/public/:bucket/<path>`
+- **Access:**
+  - The service role can do anything.
+  - Authenticated users can read every object, create new ones, and change or delete their own.
+  - Anon requests can read public buckets only.
 
-## SDK Usage
+### Realtime
 
-```bash
-npm install @supabase-lite/sdk
+`ws://<api>/realtime/v1/websocket?project_id=<id>&apikey=<key>[&token=<access_token>]`
+
+```jsonc
+→ { "type": "subscribe", "id": "1", "table": "todos", "event": "*", "filter": "done=eq.false" }
+← { "type": "change", "ids": ["1"], "payload": { "table": "todos", "type": "INSERT", "new_record": {…}, "old_record": null } }
 ```
 
-```typescript
+Turn realtime on per table in the dashboard (Realtime or Table Editor → Structure).
+
+## SDK
+
+```ts
 import { createClient } from '@supabase-lite/sdk'
 
-const sl = createClient(
-  'http://localhost:3001',
-  'your-anon-key',
-  { projectId: 'your-project-id' }
-)
+const sl = createClient('http://localhost:3001', ANON_KEY, { projectId: PROJECT_ID })
 
-// ── Auth ──────────────────────────────────────────────────
-await sl.auth.signUp('user@example.com', 'password123')
-await sl.auth.signInWithPassword('user@example.com', 'password123')
-const { data: { user } } = await sl.auth.getUser()
+await sl.auth.signUp({ email, password })
+await sl.auth.signInWithPassword({ email, password })
 
-// ── Database (auto-CRUD) ──────────────────────────────────
-// SELECT
-const { data, error } = await sl.from('todos')
-  .select('*')
-  .eq('done', false)
-  .order('created_at', { ascending: false })
-  .limit(20)
+const { data, error, count } = await sl.from('todos')
+  .select('id, title, owner:profiles(name)', { count: 'exact' })
+  .eq('done', false).order('id', { ascending: false }).range(0, 9)
 
-// INSERT
-const { data: todo } = await sl.from('todos')
-  .insert({ title: 'Buy milk', done: false })
+await sl.from('todos').insert({ title: 'Ship it' }).select().single()
+await sl.rpc('add_numbers', { a: 1, b: 2 })
 
-// UPDATE
-await sl.from('todos').update({ done: true }).eq('id', '123')
+await sl.storage.from('avatars').upload('me.png', file, { upsert: true })
 
-// DELETE
-await sl.from('todos').delete().eq('id', '123')
-
-// ── Realtime ──────────────────────────────────────────────
-sl.realtime
-  .channel('public', 'todos')
-  .on('*', (payload) => console.log('Change:', payload))
+sl.channel('todos')
+  .on('postgres_changes', { event: '*', table: 'todos' }, (p) => console.log(p))
   .subscribe()
 ```
 
-## API Reference
-
-All project-scoped endpoints are under `/v1/projects/:projectId/`.
-
-### Auth
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `.../auth/signup` | Register a new user |
-| POST | `.../auth/token` | Sign in (password or refresh_token grant) |
-| POST | `.../auth/logout` | Sign out |
-| GET  | `.../auth/user` | Get current user |
-| PUT  | `.../auth/user` | Update current user |
-
-### Database (Auto-CRUD)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET    | `.../rest/v1/:table` | Select rows |
-| POST   | `.../rest/v1/:table` | Insert row(s) |
-| PATCH  | `.../rest/v1/:table` | Update rows |
-| DELETE | `.../rest/v1/:table` | Delete rows |
-
-**Query string filters** (PostgREST-compatible):
-
-```
-GET /rest/v1/todos?done=eq.false&created_at=gte.2024-01-01&limit=10&order=created_at.desc
-```
-
-Operators: `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`, `in`, `is`
-
-### Storage
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET    | `.../storage/buckets` | List buckets |
-| POST   | `.../storage/buckets` | Create bucket |
-| DELETE | `.../storage/buckets/:id` | Delete bucket |
-| GET    | `.../storage/object/:bucket/*` | Download file |
-| POST   | `.../storage/object/:bucket/*` | Upload file |
-| DELETE | `.../storage/object/:bucket/*` | Delete file |
-| GET    | `.../storage/list/:bucket` | List objects |
-
-## Development
-
-### Prerequisites
-
-- Node.js 20+
-- pnpm (`npm install -g pnpm`)
-- Docker & Docker Compose
-
-### Local dev (with hot reload)
+## Testing
 
 ```bash
-# Start backing services only
-docker compose up postgres redis minio minio-setup -d
+# Unit tests and API integration tests (need a Postgres; default postgres:postgres@127.0.0.1:5432/supabase_lite_test)
+createdb supabase_lite_test
+pnpm --filter @supabase-lite/api test
 
-# Install dependencies
-pnpm install
+# SDK end-to-end tests against a running API
+SL_API_URL=http://localhost:3001 pnpm --filter @supabase-lite/sdk test
 
-# Copy and edit env
-cp .env.example .env
-
-# Run everything in dev mode
-pnpm dev
+pnpm typecheck
 ```
 
-API runs on `:3001`, dashboard on `:3000`.
+## Configuration
 
-### Project structure
+See [`.env.example`](.env.example) for every variable. The most important ones:
 
-```
-supabase-lite/
-├── apps/
-│   ├── api/                  # Express + TypeScript backend
-│   │   └── src/
-│   │       ├── auth/         # JWT auth service
-│   │       ├── database/     # Query engine, migrations, SQL editor
-│   │       ├── storage/      # MinIO/S3 storage
-│   │       ├── realtime/     # WebSocket + pg NOTIFY
-│   │       ├── projects/     # Project management
-│   │       ├── platform/     # Dashboard auth
-│   │       └── middleware/   # Auth, error handling
-│   ├── dashboard/            # Next.js 14 app
-│   │   └── src/app/
-│   │       ├── login/        # Login / register
-│   │       ├── projects/     # Project list
-│   │       └── projects/[projectId]/
-│   │           ├── editor/   # SQL editor (Monaco)
-│   │           ├── auth/     # User management
-│   │           ├── storage/  # File browser
-│   │           ├── api-keys/ # Keys & SDK snippet
-│   │           └── settings/ # Project settings
-│   └── sdk/                  # TypeScript client SDK
-│       └── src/index.ts      # createClient, from(), auth, realtime
-├── packages/
-│   └── core/                 # Shared types & errors
-├── infrastructure/
-│   └── nginx/nginx.conf      # Reverse proxy config
-├── docker-compose.yml
-├── .env.example
-└── turbo.json
-```
-
-## Roadmap
-
-| Version | Features |
-|---------|----------|
-| **v1** ✅ | PostgreSQL · NestJS API · JWT Auth · Auto-CRUD · SQL Editor · Dashboard |
-| **v2** | MinIO storage · Realtime WebSockets · Row Level Security UI |
-| **v3** | API key management · Logs viewer · Dashboard improvements |
-| **v4** | Serverless functions · Multi-tenancy schemas · Monitoring (Prometheus/Grafana) |
-
-## Contributing
-
-PRs welcome. For major changes, open an issue first.
+| Variable | Default | |
+|---|---|---|
+| `DATABASE_URL` | — | Superuser or a `CREATEROLE` user |
+| `JWT_SECRET` | — | 32+ random characters in production |
+| `DASHBOARD_URL` | `http://localhost:3000` | Allowed CORS origin for the platform API |
+| `API_PUBLIC_URL` | `http://localhost:3001` | Used in signed URLs and emails |
+| `STORAGE_DRIVER` | `local` | `local` or `s3` |
+| `PLATFORM_ALLOW_SIGNUP` | `true` | Allow dashboard registrations |
+| `LOG_RETENTION_DAYS` | `7` | Request log retention |
 
 ## License
 

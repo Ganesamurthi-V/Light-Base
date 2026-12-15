@@ -1,154 +1,168 @@
 'use client'
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { projectsApi, type Project } from '@/lib/api'
+import { ArrowUpRight, KeyRound, LogOut, Plus } from 'lucide-react'
+import { platformAuth, projectsApi, type Project } from '@/lib/api'
 import { useAuthStore } from '@/lib/authStore'
-import { Plus, Database, Trash2, ExternalLink } from 'lucide-react'
+import { toast } from '@/lib/toast'
+import { formatDate } from '@/lib/format'
+import { EmptyState, ErrorBox, Field, Loading, Logo } from '@/components/ui'
+import { Modal } from '@/components/Modal'
 
 export default function ProjectsPage() {
   const router = useRouter()
-  const { user, loading: authLoading, loadFromStorage, logout } = useAuthStore()
-  const [projects, setProjects] = useState<Project[]>([])
-  const [loading, setLoading] = useState(true)
-  const [newName, setNewName] = useState('')
-  const [creating, setCreating] = useState(false)
+  const { user, logout } = useAuthStore()
+  const [projects, setProjects] = useState<Project[] | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [showCreate, setShowCreate] = useState(false)
-
-  useEffect(() => { loadFromStorage() }, [])
+  const [showAccount, setShowAccount] = useState(false)
 
   useEffect(() => {
-    if (!authLoading && !user) router.push('/login')
-    if (user) fetchProjects()
-  }, [user, authLoading])
+    projectsApi.list().then(setProjects).catch(setError)
+  }, [])
 
-  async function fetchProjects() {
-    try {
-      setProjects(await projectsApi.list())
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function createProject() {
-    if (!newName.trim()) return
-    setCreating(true)
-    try {
-      const p = await projectsApi.create(newName.trim())
-      setProjects(prev => [p, ...prev])
-      setNewName('')
-      setShowCreate(false)
-    } finally {
-      setCreating(false)
-    }
-  }
-
-  async function deleteProject(id: string) {
-    if (!confirm('Delete this project and all its data? This cannot be undone.')) return
-    await projectsApi.delete(id)
-    setProjects(prev => prev.filter(p => p.id !== id))
-  }
-
-  if (authLoading || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-950">
-        <div className="text-neutral-500 text-sm">Loading…</div>
-      </div>
-    )
+  function signOut() {
+    logout()
+    router.push('/login')
   }
 
   return (
-    <div className="min-h-screen bg-neutral-950">
-      {/* Header */}
-      <header className="border-b border-neutral-800 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-brand-600 flex items-center justify-center text-white font-bold text-sm">S</div>
-          <span className="font-semibold text-white">Supabase Lite</span>
+    <div className="min-h-screen flex flex-col">
+      <header className="flex items-center justify-between h-16 px-6 md:px-10 border-b-4 border-black">
+        <div className="flex items-center gap-3">
+          <Logo />
+          <span className="text-sm font-black uppercase tracking-[0.12em]">Supabase Lite</span>
         </div>
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-neutral-400">{user?.email}</span>
-          <button className="btn-secondary text-xs" onClick={logout}>Sign out</button>
+        <div className="flex items-center gap-2">
+          <span className="hidden sm:inline text-xs font-mono mr-2">{user?.email}</span>
+          {user?.role === 'admin' && <span className="badge-solid mr-2">Admin</span>}
+          <button className="btn-ghost btn-sm" onClick={() => setShowAccount(true)}><KeyRound size={12} /> Account</button>
+          <button className="btn-secondary btn-sm" onClick={signOut}><LogOut size={12} /> Sign out</button>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-10">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-semibold text-white">Projects</h1>
-            <p className="text-sm text-neutral-400 mt-1">Each project gets its own database, auth, storage, and API.</p>
-          </div>
-          <button className="btn-primary" onClick={() => setShowCreate(true)}>
-            <Plus size={16} /> New project
+      <section className="grid lg:grid-cols-12 border-b-4 border-black">
+        <div className="lg:col-span-8 p-6 md:p-10 swiss-grid-pattern">
+          <p className="eyebrow mb-3">01. Workspace</p>
+          <h1 className="text-6xl md:text-8xl font-black uppercase tracking-tighter leading-[0.85]">Projects</h1>
+        </div>
+        <div className="lg:col-span-4 p-6 md:p-10 flex flex-col justify-end gap-4 border-t-4 lg:border-t-0 lg:border-l-4 border-black bg-swiss-muted">
+          <p className="text-sm">Every project receives its own Postgres schema, API keys, auth users, storage buckets and realtime channel.</p>
+          <button className="btn-primary h-12 justify-between group" onClick={() => setShowCreate(true)}>
+            <span>New project</span>
+            <Plus size={18} className="transition-transform duration-200 group-hover:rotate-90" />
           </button>
         </div>
+      </section>
 
-        {/* Create form */}
-        {showCreate && (
-          <div className="card p-5 mb-6">
-            <h2 className="text-sm font-medium text-white mb-3">Create new project</h2>
-            <div className="flex gap-3">
-              <input
-                className="input flex-1"
-                placeholder="my-app"
-                value={newName}
-                onChange={e => setNewName(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && createProject()}
-                autoFocus
-              />
-              <button className="btn-primary" onClick={createProject} disabled={creating}>
-                {creating ? 'Creating…' : 'Create'}
-              </button>
-              <button className="btn-secondary" onClick={() => setShowCreate(false)}>Cancel</button>
-            </div>
+      <main className="flex-1 p-6 md:p-10">
+        <ErrorBox error={error} />
+        {!projects && !error && <Loading label="Loading projects" />}
+        {projects && projects.length === 0 && (
+          <div className="card">
+            <EmptyState title="No projects yet" action={<button className="btn-primary" onClick={() => setShowCreate(true)}><Plus size={14} /> Create your first project</button>}>
+              A project is a complete backend: a database with a REST API, authentication, file storage and realtime.
+            </EmptyState>
           </div>
         )}
-
-        {/* Projects grid */}
-        {projects.length === 0 ? (
-          <div className="card p-12 text-center">
-            <Database size={32} className="mx-auto text-neutral-600 mb-3" />
-            <p className="text-neutral-400 text-sm">No projects yet. Create your first one.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {projects.map(p => (
-              <div
-                key={p.id}
-                className="card p-5 hover:border-neutral-700 transition-colors group cursor-pointer"
-                onClick={() => router.push(`/projects/${p.id}/editor`)}
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-9 h-9 rounded-lg bg-brand-900/60 border border-brand-800 flex items-center justify-center">
-                    <Database size={18} className="text-brand-400" />
+        {projects && projects.length > 0 && (
+          <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 border-l-2 border-t-2 border-black">
+            {projects.map((p, i) => (
+              <li key={p.id} className="border-r-2 border-b-2 border-black">
+                <Link href={`/projects/${p.id}`} className="group flex flex-col h-full p-6 bg-white hover:bg-black hover:text-white transition-colors duration-150">
+                  <div className="flex items-start justify-between">
+                    <span className="text-[11px] font-bold text-swiss-accent">{String(i + 1).padStart(2, '0')}.</span>
+                    <ArrowUpRight size={20} className="-rotate-45 group-hover:rotate-0 group-hover:text-swiss-accent transition-transform duration-200" />
                   </div>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button
-                      className="p-1.5 rounded hover:bg-neutral-800 text-neutral-500 hover:text-neutral-200"
-                      onClick={e => { e.stopPropagation(); router.push(`/projects/${p.id}/editor`) }}
-                      title="Open project"
-                    >
-                      <ExternalLink size={14} />
-                    </button>
-                    <button
-                      className="p-1.5 rounded hover:bg-red-900/30 text-neutral-500 hover:text-red-400"
-                      onClick={e => { e.stopPropagation(); deleteProject(p.id) }}
-                      title="Delete project"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-                <h3 className="font-medium text-white text-sm mb-1">{p.name}</h3>
-                <p className="text-xs text-neutral-500">
-                  Created {new Date(p.created_at).toLocaleDateString()}
-                </p>
-                <div className="mt-3 pt-3 border-t border-neutral-800">
-                  <span className="badge-green text-[10px]">● Active</span>
-                </div>
-              </div>
+                  <h2 className="mt-8 text-2xl font-black uppercase tracking-tight break-words">{p.name}</h2>
+                  <p className="mt-1 font-mono text-[11px] opacity-60 truncate">{p.id}</p>
+                  <dl className="mt-6 grid grid-cols-2 gap-2 text-xs">
+                    <div><dt className="text-[10px] font-bold uppercase tracking-label opacity-60">Users</dt><dd className="font-bold">{p.user_count ?? 0}</dd></div>
+                    <div><dt className="text-[10px] font-bold uppercase tracking-label opacity-60">Created</dt><dd className="font-bold">{formatDate(p.created_at)}</dd></div>
+                  </dl>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </main>
+
+      <CreateProjectModal open={showCreate} onClose={() => setShowCreate(false)} onCreated={p => router.push(`/projects/${p.id}`)} />
+      <AccountModal open={showAccount} onClose={() => setShowAccount(false)} />
     </div>
+  )
+}
+
+function CreateProjectModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (p: Project) => void }) {
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+
+  async function create(e?: React.FormEvent) {
+    e?.preventDefault()
+    if (!name.trim()) return
+    setBusy(true)
+    setError(null)
+    try {
+      const p = await projectsApi.create(name.trim())
+      toast.success(`Project "${p.name}" created`)
+      onCreated(p)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} eyebrow="02. Provision" title="New project"
+      footer={<>
+        <button className="btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn-primary" onClick={() => create()} disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create project'}</button>
+      </>}>
+      <form onSubmit={create} className="space-y-4">
+        <Field label="Project name" hint="You can rename it later.">
+          <input className="input" placeholder="my-app" value={name} onChange={e => setName(e.target.value)} maxLength={60} />
+        </Field>
+        <ErrorBox error={error} />
+      </form>
+    </Modal>
+  )
+}
+
+function AccountModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+
+  async function save() {
+    setBusy(true)
+    setError(null)
+    try {
+      await platformAuth.changePassword(current, next)
+      toast.success('Password updated')
+      setCurrent(''); setNext('')
+      onClose()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} size="sm" eyebrow="Account" title="Change password"
+      footer={<>
+        <button className="btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn-primary" onClick={save} disabled={busy || next.length < 8 || !current}>Update</button>
+      </>}>
+      <div className="space-y-4">
+        <Field label="Current password"><input type="password" className="input" value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" /></Field>
+        <Field label="New password" hint="At least 8 characters."><input type="password" className="input" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" /></Field>
+        <ErrorBox error={error} />
+      </div>
+    </Modal>
   )
 }

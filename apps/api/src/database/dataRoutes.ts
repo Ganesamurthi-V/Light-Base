@@ -1,88 +1,164 @@
 import { Router } from 'express'
-import { z } from 'zod'
+import type { Request, Response } from 'express'
+import { AppError, BadRequestError, NotFoundError } from '@supabase-lite/core'
 import {
-  selectRows, insertRow, updateRows, deleteRows,
-  parseFiltersFromQuery, getProjectTables
-} from '../database/queryEngine.js'
-import { requireAuth } from '../middleware/requireAuth.js'
+  parseRequest, parseFilters, parseSelect, selectRows, insertRows, updateRows, deleteRows, callFunction,
+} from './queryEngine.js'
+import { listTables, listFunctions } from './introspection.js'
+import { withProjectRole } from './projectDb.js'
 import { resolveProject } from '../middleware/resolveProject.js'
-import { BadRequestError, NotFoundError } from '@supabase-lite/core'
+import { apiContext, requireRole } from '../middleware/apiContext.js'
 
 export const dataRouter = Router({ mergeParams: true })
 
-dataRouter.use(resolveProject)
+dataRouter.use(resolveProject, apiContext)
 
-// ─── List tables (metadata) ───────────────────────────────────────────────────
-dataRouter.get('/', requireAuth, async (req, res) => {
-  const tables = await getProjectTables(req.project!.db_schema)
-  res.json(tables)
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function parsePrefer(req: Request): Record<string, string> {
+  const out: Record<string, string> = {}
+  const header = req.headers.prefer
+  const raw = Array.isArray(header) ? header.join(',') : header ?? ''
+  for (const part of raw.split(/[,;]/)) {
+    const [k, v] = part.trim().split('=')
+    if (k) out[k.trim()] = (v ?? '').trim()
+  }
+  return out
+}
+
+function wantsSingle(req: Request): boolean {
+  return req.query.single === 'true' || (req.headers.accept ?? '').includes('application/vnd.pgrst.object+json')
+}
+
+function sendRows(req: Request, res: Response, rows: Record<string, unknown>[], status = 200): void {
+  if (wantsSingle(req)) {
+    if (rows.length !== 1) {
+      throw new AppError(406, `JSON object requested, multiple (or no) rows returned (${rows.length})`, 'PGRST116')
+    }
+    res.status(status).json(rows[0])
+    return
+  }
+  res.status(status).json(rows)
+}
+
+function setContentRange(res: Response, offset: number, returned: number, total: number | null): void {
+  const end = returned === 0 ? '*' : `${offset}-${offset + returned - 1}`
+  res.setHeader('Content-Range', `${end}/${total ?? '*'}`)
+}
+
+// ─── OpenAPI-ish metadata (service role only) ────────────────────────────────
+
+dataRouter.get('/', requireRole('service_role'), async (req, res) => {
+  const schema = req.project!.db_schema
+  const [tables, functions] = await Promise.all([listTables(schema), listFunctions(schema)])
+  res.json({ tables, functions })
+})
+
+// ─── RPC ──────────────────────────────────────────────────────────────────────
+
+dataRouter.post('/rpc/:fn', async (req, res) => {
+  const result = await withProjectRole(req.project!, req.ctx!, client =>
+    callFunction(client, req.project!.db_schema, req.params.fn, req.body ?? {})
+  )
+  res.json(result)
+})
+
+dataRouter.get('/rpc/:fn', async (req, res) => {
+  const args: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(req.query)) if (k !== 'apikey' && typeof v === 'string') args[k] = v
+  const result = await withProjectRole(req.project!, req.ctx!, client =>
+    callFunction(client, req.project!.db_schema, req.params.fn, args)
+  )
+  res.json(result)
 })
 
 // ─── SELECT ───────────────────────────────────────────────────────────────────
-dataRouter.get('/:table', requireAuth, async (req, res) => {
-  const { table } = req.params
-  const q = req.query as Record<string, string>
 
-  const filters = parseFiltersFromQuery(q)
+async function handleSelect(req: Request, res: Response, head = false) {
+  const prefer = parsePrefer(req)
+  const parsed = parseRequest(req.query as Record<string, unknown>, { defaultLimit: 1000, maxLimit: 1000 })
+  const withCount = prefer.count === 'exact' || req.query.count === 'exact'
 
-  const select = q.select ? q.select.split(',').map(s => s.trim()) : undefined
+  const { rows, count } = await withProjectRole(req.project!, req.ctx!, client =>
+    selectRows(client, req.project!.db_schema, req.params.table, parsed, { count: withCount })
+  )
 
-  const order = q.order
-    ? q.order.split(',').map(o => {
-        const [col, dir] = o.trim().split('.')
-        return { column: col, ascending: dir !== 'desc' }
-      })
+  setContentRange(res, parsed.offset ?? 0, rows.length, count)
+  if (head) return res.status(200).end()
+  sendRows(req, res, rows)
+}
+
+dataRouter.get('/:table', (req, res) => handleSelect(req, res))
+dataRouter.head('/:table', (req, res) => handleSelect(req, res, true))
+
+// ─── INSERT / UPSERT ──────────────────────────────────────────────────────────
+
+dataRouter.post('/:table', async (req, res) => {
+  const prefer = parsePrefer(req)
+  const body = req.body
+  if (body === undefined || body === null || typeof body !== 'object') {
+    throw new BadRequestError('Request body must be a JSON object or array')
+  }
+  const isBulk = Array.isArray(body)
+  const rows = isBulk ? body : [body]
+
+  const upsert = prefer.resolution === 'merge-duplicates' ? 'merge'
+    : prefer.resolution === 'ignore-duplicates' ? 'ignore'
     : undefined
+  const onConflict = typeof req.query.on_conflict === 'string'
+    ? req.query.on_conflict.split(',').map(s => s.trim()).filter(Boolean)
+    : undefined
+  const minimal = prefer.return === 'minimal'
 
-  const limit = q.limit ? parseInt(q.limit, 10) : 100
-  const offset = q.offset ? parseInt(q.offset, 10) : 0
-
-  const rows = await selectRows(req.project!.db_schema, table, {
-    filters, select, order, limit, offset,
+  const inserted = await withProjectRole(req.project!, req.ctx!, async client => {
+    const out = await insertRows(client, req.project!.db_schema, req.params.table, rows, {
+      upsert, onConflict, returning: !minimal,
+    })
+    // Optional ?select= narrows the returned representation
+    if (!minimal && typeof req.query.select === 'string' && req.query.select !== '*') {
+      const select = parseSelect(req.query.select)
+      const cols = select.filter(s => s.kind === 'column').map(s => s.column!)
+      if (cols.length && select.every(s => s.kind === 'column')) {
+        return out.map(r => Object.fromEntries(cols.map(c => [c, r[c]])))
+      }
+    }
+    return out
   })
 
-  // Prefer PostgREST-style: ?select=* returns array, single=true returns object
-  if (q.single === 'true') {
-    if (rows.length === 0) throw new NotFoundError('Row')
-    return res.json(rows[0])
+  if (minimal) return res.status(201).end()
+  if (wantsSingle(req) || !isBulk) {
+    if (!isBulk && inserted.length <= 1) return res.status(201).json(inserted[0] ?? null)
   }
-
-  res.json(rows)
-})
-
-// ─── INSERT ───────────────────────────────────────────────────────────────────
-dataRouter.post('/:table', requireAuth, async (req, res) => {
-  const { table } = req.params
-  const data = req.body
-
-  if (Array.isArray(data)) {
-    // Bulk insert
-    const results = await Promise.all(
-      data.map(row => insertRow(req.project!.db_schema, table, row))
-    )
-    return res.status(201).json(results)
-  }
-
-  const row = await insertRow(req.project!.db_schema, table, data)
-  res.status(201).json(row)
+  sendRows(req, res, inserted, 201)
 })
 
 // ─── UPDATE ───────────────────────────────────────────────────────────────────
-dataRouter.patch('/:table', requireAuth, async (req, res) => {
-  const { table } = req.params
-  const q = req.query as Record<string, string>
-  const filters = parseFiltersFromQuery(q)
 
-  const rows = await updateRows(req.project!.db_schema, table, req.body, filters)
-  res.json(rows)
+dataRouter.patch('/:table', async (req, res) => {
+  const prefer = parsePrefer(req)
+  const filters = parseFilters(req.query as Record<string, unknown>)
+  const rows = await withProjectRole(req.project!, req.ctx!, client =>
+    updateRows(client, req.project!.db_schema, req.params.table, req.body, filters)
+  )
+  setContentRange(res, 0, rows.length, rows.length)
+  if (prefer.return === 'minimal') return res.status(204).end()
+  sendRows(req, res, rows)
 })
 
 // ─── DELETE ───────────────────────────────────────────────────────────────────
-dataRouter.delete('/:table', requireAuth, async (req, res) => {
-  const { table } = req.params
-  const q = req.query as Record<string, string>
-  const filters = parseFiltersFromQuery(q)
 
-  const count = await deleteRows(req.project!.db_schema, table, filters)
-  res.json({ count })
+dataRouter.delete('/:table', async (req, res) => {
+  const prefer = parsePrefer(req)
+  const filters = parseFilters(req.query as Record<string, unknown>)
+  const rows = await withProjectRole(req.project!, req.ctx!, client =>
+    deleteRows(client, req.project!.db_schema, req.params.table, filters)
+  )
+  setContentRange(res, 0, rows.length, rows.length)
+  if (prefer.return === 'representation') return sendRows(req, res, rows)
+  res.json({ count: rows.length })
+})
+
+// Unknown methods on a table
+dataRouter.all('/:table', () => {
+  throw new NotFoundError('Route')
 })
