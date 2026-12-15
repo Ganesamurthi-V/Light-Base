@@ -40,7 +40,7 @@ docker compose up -d --build
 
 Open the dashboard and register. **The first account becomes the admin.** Set `PLATFORM_ALLOW_SIGNUP=false` afterwards to close sign-ups, or pre-seed an admin with `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`.
 
-The dashboard bundle has the API URL baked in at build time (`API_PUBLIC_URL`, passed as the `NEXT_PUBLIC_API_URL` build arg). For a single origin, run `docker compose --profile proxy up -d`: nginx then serves everything on `:8080`. Build the dashboard with `API_PUBLIC_URL=http://<host>:8080`.
+The dashboard bundle has the API URL baked in at build time (`API_PUBLIC_URL`, passed as the `NEXT_PUBLIC_API_URL` build arg). For a single origin, run `docker compose --profile proxy up -d`: nginx then serves everything on `:8080`. Build the dashboard with `API_PUBLIC_URL=http://<host>:8080` and set `DASHBOARD_URL=http://<host>:8080`, so the platform API accepts sign-ins from that origin.
 
 ## Local development
 
@@ -74,6 +74,12 @@ Each REST request runs in a transaction, as the right role, with these set:
 - a statement timeout
 
 That means RLS policies, grants and `auth.uid()` behave as they do in Postgres itself. A project's roles cannot see other projects' schemas or the platform tables. `public` is locked down too.
+
+## Security notes
+
+- **Stored database passwords are encrypted.** The owner role's password is kept in the platform database as AES-256-GCM ciphertext (`enc:v1:…`), keyed from `ENCRYPTION_KEY` (or `JWT_SECRET` when unset). Postgres only ever receives a SCRAM-SHA-256 verifier, so the plaintext never appears in `pg_authid` or statement logs. Plaintext values from older installs are encrypted on startup.
+- **Dashboard sessions use cookies.** Signing in sets an `HttpOnly` cookie, `lb_session`, scoped to `/platform`. JavaScript never sees the token. Writes that use the cookie must come from an origin listed in `DASHBOARD_URL`, which blocks CSRF. Changing your password or choosing *Sign out everywhere* revokes every other session.
+- Scripts can still use `Authorization: Bearer <token>` with the token returned by `/platform/auth/login`. The cookie is never accepted on `/v1`.
 
 ## API
 
@@ -179,7 +185,10 @@ See [`.env.example`](.env.example) for every variable. The most important ones:
 |---|---|---|
 | `DATABASE_URL` | — | Superuser or a `CREATEROLE` user |
 | `JWT_SECRET` | — | 32+ random characters in production |
-| `DASHBOARD_URL` | `http://localhost:3000` | Allowed CORS origin for the platform API |
+| `ENCRYPTION_KEY` | `JWT_SECRET` | Key for secrets stored at rest. Don't change it after first start |
+| `DASHBOARD_URL` | `http://localhost:3000` | Dashboard origin(s), comma separated. Used for CORS and the CSRF check |
+| `SESSION_COOKIE_SAMESITE` | `lax` | `lax`, `strict` or `none` |
+| `SESSION_COOKIE_SECURE` | https → `true` | Secure flag on the session cookie |
 | `API_PUBLIC_URL` | `http://localhost:3001` | Used in signed URLs and emails |
 | `STORAGE_DRIVER` | `local` | `local` or `s3` |
 | `PLATFORM_ALLOW_SIGNUP` | `true` | Allow dashboard registrations |

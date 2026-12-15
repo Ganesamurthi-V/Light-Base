@@ -31,11 +31,11 @@ export function verifyAccessToken(token: string, projectId: string): JWTPayload 
 }
 
 // ─── Platform (dashboard) tokens ──────────────────────────────────────────────
-export interface PlatformTokenPayload { sub: string; email: string; role: string }
+export interface PlatformTokenPayload { sub: string; email: string; role: string; sv?: number }
 
-export function signPlatformToken(user: { id: string; email: string; role: string }): string {
+export function signPlatformToken(user: { id: string; email: string; role: string; sv?: number }): string {
   return jwt.sign(
-    { sub: user.id, email: user.email, role: user.role, type: 'platform' },
+    { sub: user.id, email: user.email, role: user.role, sv: user.sv ?? 0, type: 'platform' },
     config.jwtSecret,
     { expiresIn: config.platformTokenExpiry } as jwt.SignOptions
   )

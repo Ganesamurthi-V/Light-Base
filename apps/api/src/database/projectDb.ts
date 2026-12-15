@@ -1,3 +1,4 @@
+import { decryptSecret } from '../lib/secrets.js'
 import pg from 'pg'
 import { config } from '../config.js'
 import { quoteIdent } from '../lib/sql.js'
@@ -118,7 +119,7 @@ export async function withOwnerClient<T>(
 ): Promise<T> {
   const roles = projectRoles(project.db_schema)
   const client = new Client({
-    connectionString: connectionStringFor(roles.owner, project.db_password),
+    connectionString: connectionStringFor(roles.owner, decryptSecret(project.db_password)),
     statement_timeout: opts.statementTimeoutMs ?? 60_000,
     connectionTimeoutMillis: 5_000,
   })

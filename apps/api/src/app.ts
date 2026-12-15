@@ -1,3 +1,4 @@
+import { dashboardOrigins, platformCsrf } from './middleware/requirePlatformAuth.js'
 import 'express-async-errors'
 import express, { json, urlencoded } from 'express'
 import type { Request, Response, NextFunction } from 'express'
@@ -36,8 +37,10 @@ export function createApp() {
     maxAge: 86400,
   })
   // Platform (dashboard) APIs only accept the dashboard origin
+  // and carry the session cookie (credentials)
   const platformCors = cors({
-    origin: [config.dashboardUrl, 'http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: dashboardOrigins,
+    credentials: true,
     maxAge: 86400,
   })
 
@@ -55,7 +58,7 @@ export function createApp() {
   })
 
   // ─── Platform (dashboard) ───────────────────────────────────────────────────
-  app.use('/platform', platformCors)
+  app.use('/platform', platformCors, platformCsrf)
   app.use('/platform/auth', platformAuthRouter)
   app.use('/platform/projects/:projectId', (req, res, next) => {
     // Sub-resources of a project go to the admin router; plain /:id is handled by projectsRouter

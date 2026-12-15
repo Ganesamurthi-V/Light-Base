@@ -7,9 +7,9 @@ import { Loading } from '@/components/ui'
 /** Guards every /projects page: loads the session and redirects to /login if needed */
 export default function ProjectsRootLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
-  const { user, loading, loadFromStorage } = useAuthStore()
+  const { user, loading, loadSession } = useAuthStore()
 
-  useEffect(() => { loadFromStorage() }, [loadFromStorage])
+  useEffect(() => { loadSession() }, [loadSession])
   useEffect(() => {
     if (!loading && !user) router.replace('/login')
   }, [loading, user, router])

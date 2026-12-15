@@ -1,3 +1,4 @@
+import { decryptSecret, encryptSecret, scramVerifier } from '../lib/secrets.js'
 import { Router } from 'express'
 import type { Request, Response, NextFunction } from 'express'
 import { z } from 'zod'
@@ -336,14 +337,15 @@ function databaseInfo(p: Project) {
   const user = projectRoles(p.db_schema).owner
   const url = new URL(config.databaseUrl)
   const database = url.pathname.replace(/^\//, '')
+  const password = decryptSecret(p.db_password)
   return {
     host: config.databasePublicHost,
     port: config.databasePublicPort,
     database,
     user,
-    password: p.db_password,
+    password,
     schema: p.db_schema,
-    connection_string: `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(p.db_password)}@${config.databasePublicHost}:${config.databasePublicPort}/${database}`,
+    connection_string: `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${config.databasePublicHost}:${config.databasePublicPort}/${database}`,
   }
 }
 
@@ -354,8 +356,8 @@ projectAdminRouter.get('/database', async (req, res) => {
 projectAdminRouter.post('/database/reset-password', async (req, res) => {
   const password = randomToken(24)
   const owner = projectRoles(req.project!.db_schema).owner
-  await pool.query(`ALTER ROLE ${quoteIdent(owner)} PASSWORD ${quoteLiteral(password)}`)
-  const updated = await queryOne<Project>('UPDATE projects SET db_password = $1 WHERE id = $2 RETURNING *', [password, req.project!.id])
+  await pool.query(`ALTER ROLE ${quoteIdent(owner)} PASSWORD ${quoteLiteral(scramVerifier(password))}`)
+  const updated = await queryOne<Project>('UPDATE projects SET db_password = $1 WHERE id = $2 RETURNING *', [encryptSecret(password), req.project!.id])
   invalidateProjectCache(req.project!.id)
   await closeProjectPools(req.project!.id)
   res.json(databaseInfo(updated!))

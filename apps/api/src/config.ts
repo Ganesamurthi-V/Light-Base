@@ -20,6 +20,9 @@ function bool(key: string, fallback: boolean): boolean {
 const nodeEnv = optional('NODE_ENV', 'development')
 const jwtSecret = required('JWT_SECRET')
 
+const sameSite = optional('SESSION_COOKIE_SAMESITE', 'lax').toLowerCase()
+if (!['lax', 'strict', 'none'].includes(sameSite)) throw new Error('SESSION_COOKIE_SAMESITE must be lax, strict or none')
+
 if (nodeEnv === 'production' && (jwtSecret.length < 32 || jwtSecret.startsWith('CHANGE_ME'))) {
   throw new Error('JWT_SECRET must be a random string of at least 32 characters in production')
 }
@@ -36,6 +39,8 @@ export const config = {
 
   // JWT
   jwtSecret,
+  /** Key for encrypting stored secrets; derived from JWT_SECRET when empty */
+  encryptionKey: optional('ENCRYPTION_KEY', ''),
   platformTokenExpiry: optional('PLATFORM_TOKEN_EXPIRY', '24h'),
   refreshTokenDays: parseInt(optional('REFRESH_TOKEN_DAYS', '30'), 10),
 
@@ -61,6 +66,10 @@ export const config = {
   platformAdminEmail: optional('PLATFORM_ADMIN_EMAIL', ''),
   platformAdminPassword: optional('PLATFORM_ADMIN_PASSWORD', ''),
   platformAllowSignup: bool('PLATFORM_ALLOW_SIGNUP', true),
+  /** Dashboard session cookie */
+  sessionCookieName: 'lb_session',
+  sessionCookieSameSite: sameSite as 'lax' | 'strict' | 'none',
+  sessionCookieSecure: bool('SESSION_COOKIE_SECURE', optional('API_PUBLIC_URL', '').startsWith('https://')),
 
   // Observability
   logRetentionDays: parseInt(optional('LOG_RETENTION_DAYS', '7'), 10),

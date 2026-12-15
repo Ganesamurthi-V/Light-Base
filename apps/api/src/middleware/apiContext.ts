@@ -1,3 +1,4 @@
+import { verifyPlatformSession } from '../platform/session.js'
 import type { Request, Response, NextFunction } from 'express'
 import { ForbiddenError, UnauthorizedError } from '@lightbase/core'
 import type { Project, RequestRole } from '@lightbase/core'
@@ -71,6 +72,7 @@ export async function resolveRequestContext(
     if (looksLikeJwt(bearer)) {
       const payload = decodeToken(bearer)
       if (payload.type === 'platform') {
+        await verifyPlatformSession(bearer)
         if (payload.sub !== project.owner_id) throw new ForbiddenError('You do not own this project')
         return { role: 'service_role', via: 'platform', claims: { role: 'service_role' }, userId: null }
       }
