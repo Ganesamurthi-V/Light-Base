@@ -1,47 +1,43 @@
 'use client'
 import { create } from 'zustand'
-import { platformAuth, TOKEN_KEY } from './api'
+import { platformAuth } from './api'
 import type { PlatformUser } from './types'
 
+/*
+ * The session itself lives in an HttpOnly cookie the browser sends with every
+ * dashboard API call. This store only remembers who is signed in, which is
+ * learned from /platform/auth/me.
+ */
 interface AuthState {
   user: PlatformUser | null
-  token: string | null
   loading: boolean
   loaded: boolean
-  setAuth: (token: string, user: PlatformUser) => void
-  logout: () => void
-  loadFromStorage: () => Promise<void>
+  setUser: (user: PlatformUser) => void
+  logout: (scope?: 'local' | 'global') => Promise<void>
+  loadSession: (force?: boolean) => Promise<PlatformUser | null>
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
-  token: null,
   loading: true,
   loaded: false,
 
-  setAuth: (token, user) => {
-    localStorage.setItem(TOKEN_KEY, token)
-    set({ token, user, loading: false, loaded: true })
+  setUser: (user) => set({ user, loading: false, loaded: true }),
+
+  logout: async (scope = 'local') => {
+    try { await platformAuth.logout(scope) } catch { /* the cookie is cleared server-side when possible */ }
+    set({ user: null, loading: false, loaded: true })
   },
 
-  logout: () => {
-    localStorage.removeItem(TOKEN_KEY)
-    set({ token: null, user: null, loading: false, loaded: true })
-  },
-
-  loadFromStorage: async () => {
-    if (get().loaded) return
-    const token = typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null
-    if (!token) {
-      set({ loading: false, loaded: true })
-      return
-    }
+  loadSession: async (force = false) => {
+    if (get().loaded && !force) return get().user
     try {
       const user = await platformAuth.me()
-      set({ token, user, loading: false, loaded: true })
+      set({ user, loading: false, loaded: true })
+      return user
     } catch {
-      localStorage.removeItem(TOKEN_KEY)
-      set({ token: null, user: null, loading: false, loaded: true })
+      set({ user: null, loading: false, loaded: true })
+      return null
     }
   },
 }))

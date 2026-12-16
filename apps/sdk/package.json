@@ -1,7 +1,7 @@
 {
-  "name": "@supabase-lite/sdk",
+  "name": "@lightbase/sdk",
   "version": "0.2.0",
-  "description": "JavaScript client for Supabase Lite — database, auth, storage and realtime",
+  "description": "JavaScript client for Lightbase — database, auth, storage and realtime",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

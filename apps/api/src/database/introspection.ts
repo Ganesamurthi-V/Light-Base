@@ -1,6 +1,6 @@
 import { queryRows, queryOne } from './pool.js'
 import { friendlyRoleName } from '../projects/roles.js'
-import type { RLSPolicy, TableColumn, TableInfo } from '@supabase-lite/core'
+import type { RLSPolicy, TableColumn, TableInfo } from '@lightbase/core'
 
 // Small TTL cache — schema changes made through the SQL editor show up within seconds
 const cache = new Map<string, { value: unknown; at: number }>()
@@ -103,7 +103,7 @@ export async function listTables(schema: string): Promise<TableInfo[]> {
            c.relrowsecurity AS rls,
            greatest(coalesce(s.n_live_tup, c.reltuples::bigint, 0), 0)::bigint AS rows,
            obj_description(c.oid, 'pg_class') AS comment,
-           EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = '__sl_realtime') AS realtime
+           EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = '__lb_realtime') AS realtime
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
     LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid

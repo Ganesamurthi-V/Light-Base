@@ -1,6 +1,7 @@
+import { verifyPlatformSession } from '../platform/session.js'
 import type { Request, Response, NextFunction } from 'express'
-import { ForbiddenError, UnauthorizedError } from '@supabase-lite/core'
-import type { Project, RequestRole } from '@supabase-lite/core'
+import { ForbiddenError, UnauthorizedError } from '@lightbase/core'
+import type { Project, RequestRole } from '@lightbase/core'
 import { decodeToken } from '../auth/tokens.js'
 import { queryOne, pool } from '../database/pool.js'
 import { safeEqual, sha256 } from '../lib/crypto.js'
@@ -24,7 +25,7 @@ const lastUsedWrites = new Map<string, number>()
 async function roleForKey(project: Project, key: string): Promise<{ role: RequestRole; via: RequestContext['via'] } | null> {
   if (safeEqual(key, project.anon_key)) return { role: 'anon', via: 'anon_key' }
   if (safeEqual(key, project.service_role_key)) return { role: 'service_role', via: 'service_key' }
-  if (key.startsWith('sl_')) {
+  if (key.startsWith('lb_')) {
     const row = await queryOne<{ id: string; role: RequestRole }>(
       'SELECT id, role FROM api_keys WHERE project_id = $1 AND key_hash = $2',
       [project.id, sha256(key)]
@@ -71,6 +72,7 @@ export async function resolveRequestContext(
     if (looksLikeJwt(bearer)) {
       const payload = decodeToken(bearer)
       if (payload.type === 'platform') {
+        await verifyPlatformSession(bearer)
         if (payload.sub !== project.owner_id) throw new ForbiddenError('You do not own this project')
         return { role: 'service_role', via: 'platform', claims: { role: 'service_role' }, userId: null }
       }

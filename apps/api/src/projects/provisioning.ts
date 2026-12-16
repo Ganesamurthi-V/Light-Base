@@ -1,3 +1,4 @@
+import { decryptSecret, encryptSecret, isEncrypted, scramVerifier } from '../lib/secrets.js'
 import type pg from 'pg'
 import { quoteIdent, quoteLiteral } from '../lib/sql.js'
 import { pool, queryRows } from '../database/pool.js'
@@ -24,7 +25,7 @@ type Queryable = Pick<pg.PoolClient, 'query'>
 
 async function ensureRole(db: Queryable, role: string, opts: string, password?: string): Promise<void> {
   const exists = await db.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])
-  const pw = password ? ` PASSWORD ${quoteLiteral(password)}` : ''
+  const pw = password ? ` PASSWORD ${quoteLiteral(scramVerifier(password))}` : ''
   if (exists.rowCount === 0) {
     await db.query(`CREATE ROLE ${quoteIdent(role)} ${opts}${pw}`)
   } else {
@@ -108,7 +109,8 @@ export async function reconcileProjects(): Promise<void> {
   const projects = await queryRows<{ id: string; db_schema: string; db_password: string }>(
     'SELECT id, db_schema, db_password FROM projects'
   )
-  for (const p of projects) {
+  for (const row of projects) {
+    const p = { ...row, db_password: decryptSecret(row.db_password) }
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
@@ -118,6 +120,11 @@ export async function reconcileProjects(): Promise<void> {
         console.log(`[projects] Migrated legacy project ${p.id} to schema ${p.db_schema}`)
       }
       await provisionProject(client, p)
+      if (!isEncrypted(row.db_password)) {
+        // Passwords stored before encryption was introduced
+        await client.query('UPDATE projects SET db_password = $1 WHERE id = $2', [encryptSecret(p.db_password), p.id])
+        console.log(`[projects] Encrypted stored database password for project ${p.id}`)
+      }
       await client.query('COMMIT')
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {})

@@ -1,5 +1,5 @@
 {
-  "name": "@supabase-lite/core",
+  "name": "@lightbase/core",
   "version": "0.2.0",
   "type": "module",
   "main": "./dist/index.js",

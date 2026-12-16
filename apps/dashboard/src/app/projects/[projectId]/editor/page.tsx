@@ -71,7 +71,7 @@ const newId = () => Math.random().toString(36).slice(2, 10)
 
 export default function SqlEditorPage() {
   const { project } = useProject()
-  const storeKey = `sl_sql_${project?.id}`
+  const storeKey = `lb_sql_${project?.id}`
   const [snippets, setSnippets] = useState<Snippet[]>([])
   const [active, setActive] = useState<string>('')
   const [history, setHistory] = useState<HistoryItem[]>([])

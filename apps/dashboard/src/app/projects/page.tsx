@@ -22,8 +22,8 @@ export default function ProjectsPage() {
     projectsApi.list().then(setProjects).catch(setError)
   }, [])
 
-  function signOut() {
-    logout()
+  async function signOut() {
+    await logout()
     router.push('/login')
   }
 
@@ -32,7 +32,7 @@ export default function ProjectsPage() {
       <header className="flex items-center justify-between h-16 px-6 md:px-10 border-b-4 border-black">
         <div className="flex items-center gap-3">
           <Logo />
-          <span className="text-sm font-black uppercase tracking-[0.12em]">Supabase Lite</span>
+          <span className="text-sm font-black uppercase tracking-[0.12em]">Lightbase</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline text-xs font-mono mr-2">{user?.email}</span>
@@ -89,7 +89,8 @@ export default function ProjectsPage() {
       </main>
 
       <CreateProjectModal open={showCreate} onClose={() => setShowCreate(false)} onCreated={p => router.push(`/projects/${p.id}`)} />
-      <AccountModal open={showAccount} onClose={() => setShowAccount(false)} />
+      <AccountModal open={showAccount} onClose={() => setShowAccount(false)}
+        onSignOutEverywhere={async () => { await logout('global'); router.push('/login') }} />
     </div>
   )
 }
@@ -131,7 +132,7 @@ function CreateProjectModal({ open, onClose, onCreated }: { open: boolean; onClo
   )
 }
 
-function AccountModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function AccountModal({ open, onClose, onSignOutEverywhere }: { open: boolean; onClose: () => void; onSignOutEverywhere: () => Promise<void> }) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
@@ -142,7 +143,7 @@ function AccountModal({ open, onClose }: { open: boolean; onClose: () => void })
     setError(null)
     try {
       await platformAuth.changePassword(current, next)
-      toast.success('Password updated')
+      toast.success('Password updated. Other devices were signed out.')
       setCurrent(''); setNext('')
       onClose()
     } catch (err) {
@@ -162,6 +163,11 @@ function AccountModal({ open, onClose }: { open: boolean; onClose: () => void })
         <Field label="Current password"><input type="password" className="input" value={current} onChange={e => setCurrent(e.target.value)} autoComplete="current-password" /></Field>
         <Field label="New password" hint="At least 8 characters."><input type="password" className="input" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" /></Field>
         <ErrorBox error={error} />
+        <div className="border-t-2 border-black pt-4">
+          <p className="text-sm font-bold">Sessions</p>
+          <p className="hint mb-2">Sign out of the dashboard on every browser and device, including this one.</p>
+          <button type="button" className="btn-secondary btn-sm" onClick={onSignOutEverywhere}><LogOut size={12} /> Sign out everywhere</button>
+        </div>
       </div>
     </Modal>
   )

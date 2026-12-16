@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express'
-import { TooManyRequestsError } from '@supabase-lite/core'
+import { TooManyRequestsError } from '@lightbase/core'
 
 /**
  * Simple fixed-window, in-memory rate limiter. Good enough for a single API

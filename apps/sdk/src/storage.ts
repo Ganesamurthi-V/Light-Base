@@ -1,4 +1,4 @@
-import type { Fetch, SLError } from './types.js'
+import type { Fetch, LBError } from './types.js'
 import { parseError, networkError, requestJson } from './fetch.js'
 
 export interface Bucket {
@@ -22,7 +22,7 @@ export interface FileObject {
   updated_at: string
 }
 
-type Result<T> = { data: T | null; error: SLError | null }
+type Result<T> = { data: T | null; error: LBError | null }
 type Body = Blob | ArrayBuffer | ArrayBufferView | string | FormData
 
 const encodePath = (p: string) => p.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')

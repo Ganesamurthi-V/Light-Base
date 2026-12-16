@@ -1,11 +1,12 @@
+import { encryptSecret } from '../lib/secrets.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { v4 as uuidv4 } from 'uuid'
 import { pool, queryRows, queryOne, withTransaction } from '../database/pool.js'
 import { requirePlatformAuth } from '../middleware/requirePlatformAuth.js'
 import { invalidateProjectCache } from '../middleware/resolveProject.js'
-import { NotFoundError } from '@supabase-lite/core'
-import type { Project } from '@supabase-lite/core'
+import { NotFoundError } from '@lightbase/core'
+import type { Project } from '@lightbase/core'
 import { deprovisionProject, provisionProject, schemaNameFor } from './provisioning.js'
 import { storage } from '../storage/drivers.js'
 import { randomToken } from '../lib/crypto.js'
@@ -50,7 +51,7 @@ projectsRouter.post('/', async (req, res) => {
       `INSERT INTO projects (id, name, owner_id, db_schema, db_password)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING ${PROJECT_COLUMNS}`,
-      [id, body.name, req.platformUser!.id, schema, dbPassword]
+      [id, body.name, req.platformUser!.id, schema, encryptSecret(dbPassword)]
     )
     await provisionProject(client, { id, db_schema: schema, db_password: dbPassword })
     return result.rows[0]

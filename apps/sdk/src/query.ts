@@ -1,9 +1,9 @@
-import type { Fetch, SLError } from './types.js'
+import type { Fetch, LBError } from './types.js'
 import { parseError, networkError } from './fetch.js'
 
 export interface QueryResponse<T> {
   data: T | null
-  error: SLError | null
+  error: LBError | null
   count: number | null
   status: number
 }
@@ -26,10 +26,10 @@ function formatListItem(v: unknown): string {
 /**
  * Chainable, awaitable query builder (PostgREST style):
  *
- *   const { data, error } = await sl.from('todos').select('id,title').eq('done', false).order('id')
- *   await sl.from('todos').insert({ title: 'x' }).select()
- *   await sl.from('todos').update({ done: true }).eq('id', 1)
- *   await sl.from('todos').delete().eq('id', 1)
+ *   const { data, error } = await lb.from('todos').select('id,title').eq('done', false).order('id')
+ *   await lb.from('todos').insert({ title: 'x' }).select()
+ *   await lb.from('todos').update({ done: true }).eq('id', 1)
+ *   await lb.from('todos').delete().eq('id', 1)
  */
 export class QueryBuilder<T = Record<string, unknown>, R = T[]> implements PromiseLike<QueryResponse<R>> {
   private method: Method = 'GET'

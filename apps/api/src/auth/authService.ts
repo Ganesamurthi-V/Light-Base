@@ -7,8 +7,8 @@ import { sendEmail, escapeHtml } from '../lib/email.js'
 import { signAccessToken } from './tokens.js'
 import {
   BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, DEFAULT_AUTH_SETTINGS,
-} from '@supabase-lite/core'
-import type { AuthSession, AuthSettings, Project, PublicUser, UserRecord } from '@supabase-lite/core'
+} from '@lightbase/core'
+import type { AuthSession, AuthSettings, Project, PublicUser, UserRecord } from '@lightbase/core'
 
 const BCRYPT_ROUNDS = config.isTest() ? 4 : 12
 const TOKEN_TTL_MS = 60 * 60 * 1000 // confirmation / recovery links: 1 hour

@@ -1,5 +1,8 @@
-// Dashboard API client. All calls authenticate with the platform (dashboard) token;
-// project REST/auth/storage calls are made as the project owner (service role).
+// Dashboard API client.
+// - /platform calls authenticate with the HttpOnly session cookie set at login
+//   (never readable from scripts), so every call is sent with credentials.
+// - Project APIs (/v1) are called with the project's service key, which the
+//   dashboard receives when it loads a project the user owns.
 import type {
   ApiKeyRow, AuthSettings, AuthUser, Bucket, ColumnSpec, DatabaseInfo, DbFunction, Overview, PlatformUser, Policy,
   Project, RequestLog, SqlResult, StorageObject, Table, TableDetail,
@@ -8,7 +11,6 @@ import type {
 export * from './types'
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/+$/, '')
-export const TOKEN_KEY = 'sl_platform_token'
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public body?: any) {
@@ -17,9 +19,17 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
-  if (typeof window === 'undefined') return null
-  return localStorage.getItem(TOKEN_KEY)
+/** Service keys of projects loaded in this tab, used for /v1 calls */
+const projectKeys = new Map<string, string>()
+
+function remember<T extends Project | Project[]>(p: T): T {
+  for (const proj of Array.isArray(p) ? p : [p]) projectKeys.set(proj.id, proj.service_role_key)
+  return p
+}
+
+function serviceKeyFor(path: string): string | undefined {
+  const m = path.match(/^\/v1\/projects\/([^/]+)\//)
+  return m ? projectKeys.get(m[1]) : undefined
 }
 
 interface RequestOptions {
@@ -32,9 +42,10 @@ interface RequestOptions {
 }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const token = getToken()
   const headers: Record<string, string> = { ...(opts.headers ?? {}) }
-  if (token) headers.Authorization = `Bearer ${token}`
+  const platform = path.startsWith('/platform')
+  const key = serviceKeyFor(path)
+  if (key) headers.apikey = key
   let body: BodyInit | undefined = opts.raw
   if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -43,14 +54,16 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 
   let res: Response
   try {
-    res = await fetch(`${API_URL}${path}`, { method: opts.method ?? 'GET', headers, body })
+    res = await fetch(`${API_URL}${path}`, {
+      method: opts.method ?? 'GET', headers, body, credentials: platform ? 'include' : 'omit',
+    })
   } catch {
     throw new ApiError(0, `Cannot reach the API at ${API_URL}`)
   }
 
-  if (res.status === 401 && token && path.startsWith('/platform') && !path.startsWith('/platform/auth/')) {
-    localStorage.removeItem(TOKEN_KEY)
-    if (typeof window !== 'undefined') window.location.href = '/login'
+  // Session expired or revoked: back to the login page
+  if (res.status === 401 && platform && !path.startsWith('/platform/auth/') && typeof window !== 'undefined') {
+    window.location.href = '/login'
   }
 
   const text = await res.text()
@@ -68,9 +81,11 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 export const platformAuth = {
   status: () => request<{ signup_enabled: boolean; has_users: boolean }>('/platform/auth/status'),
   register: (email: string, password: string) =>
-    request<{ token: string; user: PlatformUser }>('/platform/auth/register', { method: 'POST', body: { email, password } }),
+    request<{ user: PlatformUser }>('/platform/auth/register', { method: 'POST', body: { email, password } }),
   login: (email: string, password: string) =>
-    request<{ token: string; user: PlatformUser }>('/platform/auth/login', { method: 'POST', body: { email, password } }),
+    request<{ user: PlatformUser }>('/platform/auth/login', { method: 'POST', body: { email, password } }),
+  logout: (scope: 'local' | 'global' = 'local') =>
+    request<void>('/platform/auth/logout', { method: 'POST', body: { scope } }),
   me: () => request<PlatformUser>('/platform/auth/me'),
   changePassword: (current_password: string, new_password: string) =>
     request('/platform/auth/password', { method: 'POST', body: { current_password, new_password } }),
@@ -79,13 +94,13 @@ export const platformAuth = {
 // ─── Projects ─────────────────────────────────────────────────────────────────
 
 export const projectsApi = {
-  list: () => request<Project[]>('/platform/projects'),
-  get: (id: string) => request<Project>(`/platform/projects/${id}`),
-  create: (name: string) => request<Project>('/platform/projects', { method: 'POST', body: { name } }),
+  list: () => request<Project[]>('/platform/projects').then(remember),
+  get: (id: string) => request<Project>(`/platform/projects/${id}`).then(remember),
+  create: (name: string) => request<Project>('/platform/projects', { method: 'POST', body: { name } }).then(remember),
   update: (id: string, patch: { name?: string; auth_settings?: Partial<AuthSettings> }) =>
     request<Project>(`/platform/projects/${id}`, { method: 'PATCH', body: patch }),
   delete: (id: string) => request<void>(`/platform/projects/${id}`, { method: 'DELETE' }),
-  rotateKeys: (id: string) => request<Project>(`/platform/projects/${id}/rotate-keys`, { method: 'POST' }),
+  rotateKeys: (id: string) => request<Project>(`/platform/projects/${id}/rotate-keys`, { method: 'POST' }).then(remember),
 }
 
 // ─── Project administration ──────────────────────────────────────────────────
@@ -208,7 +223,7 @@ export function storageApi(projectId: string) {
     publicUrl: (bucket: string, path: string) => `${API_URL}${base}/object/public/${bucket}/${encodePath(path)}`,
     async download(bucket: string, path: string): Promise<Blob> {
       const res = await fetch(`${API_URL}${base}/object/${bucket}/${encodePath(path)}`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: { apikey: projectKeys.get(projectId) ?? '' },
       })
       if (!res.ok) throw new ApiError(res.status, 'Download failed')
       return res.blob()

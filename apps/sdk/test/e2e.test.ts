@@ -1,17 +1,17 @@
 /**
- * Runs the SDK against a live API:  SL_API_URL=http://localhost:3001 pnpm --filter @supabase-lite/sdk test
+ * Runs the SDK against a live API:  LB_API_URL=http://localhost:3001 pnpm --filter @lightbase/sdk test
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { createClient } from '../src/index.js'
-import type { SupabaseLiteClient, ChangePayload } from '../src/index.js'
+import type { LightbaseClient, ChangePayload } from '../src/index.js'
 
-const API = process.env.SL_API_URL
+const API = process.env.LB_API_URL
 
 describe.skipIf(!API)('SDK end-to-end', () => {
   let platformToken = ''
   let project: any
-  let sl: SupabaseLiteClient
-  let admin: SupabaseLiteClient
+  let lb: LightbaseClient
+  let admin: LightbaseClient
 
   const platform = async (method: string, path: string, body?: unknown) => {
     const res = await fetch(API + path, {
@@ -46,42 +46,42 @@ describe.skipIf(!API)('SDK end-to-end', () => {
     expect(r.error).toBeUndefined()
     await platform('PATCH', `/platform/projects/${project.id}/tables/messages`, { realtime_enabled: true })
 
-    sl = createClient(API!, project.anon_key, { projectId: project.id })
+    lb = createClient(API!, project.anon_key, { projectId: project.id })
     admin = createClient(API!, project.service_role_key, { projectId: project.id })
   })
 
   afterAll(async () => {
-    sl?.realtime.disconnect()
-    sl?.auth.dispose()
+    lb?.realtime.disconnect()
+    lb?.auth.dispose()
     admin?.auth.dispose()
     if (project) await platform('DELETE', `/platform/projects/${project.id}`)
   })
 
   it('signs up, signs in and reads the user', async () => {
     const events: string[] = []
-    sl.auth.onAuthStateChange(e => events.push(e))
-    const up = await sl.auth.signUp({ email: 'u@example.com', password: 'secret123', options: { data: { nick: 'u' } } })
+    lb.auth.onAuthStateChange(e => events.push(e))
+    const up = await lb.auth.signUp({ email: 'u@example.com', password: 'secret123', options: { data: { nick: 'u' } } })
     expect(up.error).toBeNull()
     expect(up.data.session?.access_token).toBeTruthy()
 
-    await sl.auth.signOut()
-    expect(sl.auth.getAccessToken()).toBeNull()
+    await lb.auth.signOut()
+    expect(lb.auth.getAccessToken()).toBeNull()
 
-    const bad = await sl.auth.signInWithPassword('u@example.com', 'nope')
+    const bad = await lb.auth.signInWithPassword('u@example.com', 'nope')
     expect(bad.error?.status).toBe(401)
 
-    const inn = await sl.auth.signInWithPassword({ email: 'u@example.com', password: 'secret123' })
+    const inn = await lb.auth.signInWithPassword({ email: 'u@example.com', password: 'secret123' })
     expect(inn.error).toBeNull()
-    const { data } = await sl.auth.getUser()
+    const { data } = await lb.auth.getUser()
     expect(data.user?.user_metadata).toEqual({ nick: 'u' })
 
-    const refreshed = await sl.auth.refreshSession()
+    const refreshed = await lb.auth.refreshSession()
     expect(refreshed.data.session?.refresh_token).not.toBe(inn.data.session?.refresh_token)
     expect(events).toEqual(expect.arrayContaining(['SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED']))
   })
 
   it('inserts, queries, filters and deletes with RLS', async () => {
-    const ins = await sl.from('messages').insert([
+    const ins = await lb.from('messages').insert([
       { room: 'a', body: 'hi', tags: ['x'] },
       { room: 'a', body: 'there' },
       { room: 'b', body: 'other room' },
@@ -89,21 +89,21 @@ describe.skipIf(!API)('SDK end-to-end', () => {
     expect(ins.error).toBeNull()
     expect(ins.data).toHaveLength(3)
 
-    const { data, count, error } = await sl.from('messages')
+    const { data, count, error } = await lb.from('messages')
       .select('id, body', { count: 'exact' }).eq('room', 'a').order('id', { ascending: false }).limit(1)
     expect(error).toBeNull()
     expect(data).toEqual([{ id: expect.any(Number), body: 'there' }])
     expect(count).toBe(2)
 
-    expect((await sl.from('messages').select('body').contains('tags', ['x'])).data).toEqual([{ body: 'hi' }])
-    expect((await sl.from('messages').select('body').in('room', ['b'])).data).toEqual([{ body: 'other room' }])
-    expect((await sl.from('messages').select('body').or('body.eq.hi,body.eq.there').order('id')).data).toHaveLength(2)
+    expect((await lb.from('messages').select('body').contains('tags', ['x'])).data).toEqual([{ body: 'hi' }])
+    expect((await lb.from('messages').select('body').in('room', ['b'])).data).toEqual([{ body: 'other room' }])
+    expect((await lb.from('messages').select('body').or('body.eq.hi,body.eq.there').order('id')).data).toHaveLength(2)
 
-    const one = await sl.from('messages').select('body').eq('room', 'b').single()
+    const one = await lb.from('messages').select('body').eq('room', 'b').single()
     expect(one.data).toEqual({ body: 'other room' })
-    const none = await sl.from('messages').select().eq('room', 'zzz').maybeSingle()
+    const none = await lb.from('messages').select().eq('room', 'zzz').maybeSingle()
     expect(none).toMatchObject({ data: null, error: null })
-    const many = await sl.from('messages').select().eq('room', 'a').single()
+    const many = await lb.from('messages').select().eq('room', 'a').single()
     expect(many.error?.code).toBe('PGRST116')
 
     // anon cannot insert
@@ -111,24 +111,24 @@ describe.skipIf(!API)('SDK end-to-end', () => {
     const denied = await anon.from('messages').insert({ room: 'a', body: 'x' })
     expect(denied.error?.status).toBe(403)
 
-    const del = await sl.from('messages').delete().eq('room', 'b')
+    const del = await lb.from('messages').delete().eq('room', 'b')
     expect(del.error).toBeNull()
     expect(del.data).toHaveLength(1)
 
-    expect((await sl.rpc<number>('count_room', { r: 'a' })).data).toBe(2)
+    expect((await lb.rpc<number>('count_room', { r: 'a' })).data).toBe(2)
   })
 
   it('uploads, downloads and signs storage objects', async () => {
     expect((await admin.storage.createBucket('files')).error).toBeNull()
-    const up = await sl.storage.from('files').upload('docs/hello.txt', new Blob(['hello sdk'], { type: 'text/plain' }))
+    const up = await lb.storage.from('files').upload('docs/hello.txt', new Blob(['hello sdk'], { type: 'text/plain' }))
     expect(up.error).toBeNull()
-    const dl = await sl.storage.from('files').download('docs/hello.txt')
+    const dl = await lb.storage.from('files').download('docs/hello.txt')
     expect(await dl.data!.text()).toBe('hello sdk')
-    const list = await sl.storage.from('files').list('docs')
+    const list = await lb.storage.from('files').list('docs')
     expect(list.data?.objects.map(o => o.name)).toEqual(['docs/hello.txt'])
-    const signed = await sl.storage.from('files').createSignedUrl('docs/hello.txt', 60)
+    const signed = await lb.storage.from('files').createSignedUrl('docs/hello.txt', 60)
     expect(await (await fetch(signed.data!.signedUrl)).text()).toBe('hello sdk')
-    const rm = await sl.storage.from('files').remove(['docs/hello.txt'])
+    const rm = await lb.storage.from('files').remove(['docs/hello.txt'])
     expect(rm.data).toHaveLength(1)
     expect((await admin.storage.deleteBucket('files')).error).toBeNull()
   })
@@ -136,13 +136,13 @@ describe.skipIf(!API)('SDK end-to-end', () => {
   it('receives realtime changes', async () => {
     const received: ChangePayload[] = []
     const status = await new Promise<string>((resolve) => {
-      sl.channel('room-a')
+      lb.channel('room-a')
         .on('postgres_changes', { event: 'INSERT', table: 'messages', filter: 'room=eq.a' }, p => received.push(p))
         .subscribe(s => resolve(s))
     })
     expect(status).toBe('SUBSCRIBED')
-    await sl.from('messages').insert({ room: 'a', body: 'live!' })
-    await sl.from('messages').insert({ room: 'b', body: 'filtered out' })
+    await lb.from('messages').insert({ room: 'a', body: 'live!' })
+    await lb.from('messages').insert({ room: 'b', body: 'filtered out' })
     await new Promise(r => setTimeout(r, 600))
     expect(received.map(p => p.new.body)).toEqual(['live!'])
     expect(received[0].eventType).toBe('INSERT')

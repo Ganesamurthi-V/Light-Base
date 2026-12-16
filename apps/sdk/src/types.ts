@@ -1,4 +1,4 @@
-export interface SLError {
+export interface LBError {
   message: string
   code?: string
   status?: number
@@ -7,7 +7,7 @@ export interface SLError {
   fields?: Record<string, string>
 }
 
-export interface SLUser {
+export interface LBUser {
   id: string
   email: string
   role: string
@@ -20,13 +20,13 @@ export interface SLUser {
   app_metadata: Record<string, unknown>
 }
 
-export interface SLSession {
+export interface LBSession {
   access_token: string
   refresh_token: string
   expires_in: number
   expires_at: number
   token_type: string
-  user: SLUser
+  user: LBUser
 }
 
 export interface SupportedStorage {

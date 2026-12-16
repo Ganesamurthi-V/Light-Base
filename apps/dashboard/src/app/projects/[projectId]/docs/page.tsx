@@ -78,10 +78,10 @@ export default function DocsPage() {
               <Doc title="Install and connect">
                 Install the SDK and create a client with your project’s URL, anon key and project id. The anon key is safe to ship in browsers; RLS policies decide what it can see.
               </Doc>
-              <CodeBlock label="shell" code={`npm install @supabase-lite/sdk`} />
-              <CodeBlock label="javascript" code={`import { createClient } from '@supabase-lite/sdk'
+              <CodeBlock label="shell" code={`npm install @lightbase/sdk`} />
+              <CodeBlock label="javascript" code={`import { createClient } from '@lightbase/sdk'
 
-const sl = createClient('${API_URL}', '${project.anon_key}', {
+const lb = createClient('${API_URL}', '${project.anon_key}', {
   projectId: '${project.id}',
 })`} />
               <Doc title="Base URLs">REST endpoints live under one base URL per project. Every request needs an <span className="code">apikey</span> header (or <span className="code">?apikey=</span>). A signed-in user also sends <span className="code">Authorization: Bearer &lt;access_token&gt;</span>.</Doc>
@@ -96,15 +96,15 @@ Realtime  ${API_URL.replace(/^http/, 'ws')}/realtime/v1/websocket?project_id=${p
             <>
               <Doc title="Sign up & sign in">Passwords are hashed with bcrypt. Sessions return a JWT access token and a rotating refresh token.</Doc>
               {lang === 'js' ? (
-                <CodeBlock label="javascript" code={`const { data, error } = await sl.auth.signUp({ email: 'ada@example.com', password: 'secret123' })
+                <CodeBlock label="javascript" code={`const { data, error } = await lb.auth.signUp({ email: 'ada@example.com', password: 'secret123' })
 
-const { data: { session } } = await sl.auth.signInWithPassword({ email: 'ada@example.com', password: 'secret123' })
+const { data: { session } } = await lb.auth.signInWithPassword({ email: 'ada@example.com', password: 'secret123' })
 
-const { data: { user } } = await sl.auth.getUser()
+const { data: { user } } = await lb.auth.getUser()
 
-sl.auth.onAuthStateChange((event, session) => console.log(event, session))
+lb.auth.onAuthStateChange((event, session) => console.log(event, session))
 
-await sl.auth.signOut()`} />
+await lb.auth.signOut()`} />
               ) : (
                 <CodeBlock label="shell" code={`curl -X POST '${base}/auth/signup' ${H} \\
   -H "Content-Type: application/json" -d '{"email":"ada@example.com","password":"secret123"}'
@@ -125,7 +125,7 @@ curl '${base}/auth/user' ${H} -H "Authorization: Bearer <access_token>"`} />
                 Returns <span className="code">{fn.returns_set ? `setof ${fn.return_type}` : fn.return_type}</span> · {fn.language} · {fn.volatility}{fn.security_definer && ' · security definer'}
               </Doc>
               {lang === 'js' ? (
-                <CodeBlock label="javascript" code={`const { data, error } = await sl.rpc('${fn.name}', { ${fn.arg_names.map(a => `${a}: …`).join(', ')} })`} />
+                <CodeBlock label="javascript" code={`const { data, error } = await lb.rpc('${fn.name}', { ${fn.arg_names.map(a => `${a}: …`).join(', ')} })`} />
               ) : (
                 <CodeBlock label="shell" code={`curl -X POST '${base}/rest/v1/rpc/${fn.name}' ${H} \\
   -H "Content-Type: application/json" -d '${JSON.stringify(Object.fromEntries(fn.arg_names.map(a => [a, '…'])))}'`} />
@@ -137,7 +137,7 @@ curl '${base}/auth/user' ${H} -H "Authorization: Bearer <access_token>"`} />
             <>
               <Doc title="Upload & download files">Files live in buckets. Public buckets serve files at a stable URL; private ones need a signed URL or an authenticated request.</Doc>
               {lang === 'js' ? (
-                <CodeBlock label="javascript" code={`const bucket = sl.storage.from('avatars')
+                <CodeBlock label="javascript" code={`const bucket = lb.storage.from('avatars')
 
 await bucket.upload('users/ada.png', file, { upsert: true })
 const { data: blob } = await bucket.download('users/ada.png')
@@ -157,7 +157,7 @@ curl '${base}/storage/object/public/avatars/users/ada.png'`} />
           {section === 'realtime' && (
             <>
               <Doc title="Subscribe to changes">Enable realtime for a table, then listen for inserts, updates and deletes. Each client only receives rows its RLS policies let it select.</Doc>
-              <CodeBlock label="javascript" code={`const channel = sl
+              <CodeBlock label="javascript" code={`const channel = lb
   .channel('todos-feed')
   .on('postgres_changes', { event: '*', table: 'todos', filter: 'done=eq.false' }, (payload) => {
     console.log(payload.type, payload.new_record, payload.old_record)
@@ -165,7 +165,7 @@ curl '${base}/storage/object/public/avatars/users/ada.png'`} />
   .subscribe((status) => console.log(status))
 
 // later
-sl.removeChannel(channel)`} />
+lb.removeChannel(channel)`} />
             </>
           )}
         </article>
@@ -212,7 +212,7 @@ function TableDocs({ table, base, lang, H }: { table: Table; base: string; lang:
 
       <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">A.</span>Read rows</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
-        ? `const { data, error, count } = await sl
+        ? `const { data, error, count } = await lb
   .from('${table.name}')
   .select('*', { count: 'exact' })
   .eq('${pk}', 1)          // filters: eq, neq, gt, gte, lt, lte, like, ilike, in, is, contains…
@@ -222,20 +222,20 @@ function TableDocs({ table, base, lang, H }: { table: Table; base: string; lang:
 
       <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">B.</span>Insert</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
-        ? `const { data, error } = await sl.from('${table.name}').insert(${body}).select().single()`
+        ? `const { data, error } = await lb.from('${table.name}').insert(${body}).select().single()`
         : `curl -X POST '${url}' ${H} \\
   -H "Content-Type: application/json" -H "Prefer: return=representation" \\
   -d '${body}'`} />
 
       <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">C.</span>Update</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
-        ? `const { data, error } = await sl.from('${table.name}').update(${body}).eq('${pk}', 1).select()`
+        ? `const { data, error } = await lb.from('${table.name}').update(${body}).eq('${pk}', 1).select()`
         : `curl -X PATCH '${url}?${pk}=eq.1' ${H} \\
   -H "Content-Type: application/json" -d '${body}'`} />
 
       <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">D.</span>Delete</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
-        ? `const { error } = await sl.from('${table.name}').delete().eq('${pk}', 1)`
+        ? `const { error } = await lb.from('${table.name}').delete().eq('${pk}', 1)`
         : `curl -X DELETE '${url}?${pk}=eq.1' ${H}`} />
     </>
   )

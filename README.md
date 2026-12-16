@@ -9,7 +9,7 @@ A self-hosted Backend-as-a-Service built on PostgreSQL. Create a project in the 
 - **Storage:** public and private buckets, signed URLs, size and MIME limits, and per-user ownership. Files go to the local disk or any S3-compatible service.
 - **Realtime:** INSERT/UPDATE/DELETE events over WebSocket. Delivery is RLS-aware: a client receives only rows it is allowed to select.
 - **Observability:** request logs, usage overview, and custom revocable API keys.
-- **A TypeScript SDK** (`@supabase-lite/sdk`) with an API close to `supabase-js`.
+- **A TypeScript SDK** (`@lightbase/sdk`) with an API close to `supabase-js`.
 
 ```
 apps/
@@ -27,6 +27,7 @@ infrastructure/nginx/  Optional reverse proxy config
 cp .env.example .env
 # set at least:
 #   POSTGRES_PASSWORD=<anything>
+#   S3_SECRET_KEY=<anything>
 #   JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('hex'))")
 docker compose up -d --build
 ```
@@ -36,11 +37,10 @@ docker compose up -d --build
 | Dashboard | http://localhost:3000                 |
 | API       | http://localhost:3001                 |
 | Postgres  | localhost:5432 (per-project logins)   |
-| MinIO     | http://localhost:9001 (console)       |
 
 Open the dashboard and register. **The first account becomes the admin.** Set `PLATFORM_ALLOW_SIGNUP=false` afterwards to close sign-ups, or pre-seed an admin with `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`.
 
-The dashboard bundle has the API URL baked in at build time (`API_PUBLIC_URL`, passed as the `NEXT_PUBLIC_API_URL` build arg). For a single origin, run `docker compose --profile proxy up -d`: nginx then serves everything on `:8080`. Build the dashboard with `API_PUBLIC_URL=http://<host>:8080`.
+The dashboard bundle has the API URL baked in at build time (`API_PUBLIC_URL`, passed as the `NEXT_PUBLIC_API_URL` build arg). For a single origin, run `docker compose --profile proxy up -d`: nginx then serves everything on `:8080`. Build the dashboard with `API_PUBLIC_URL=http://<host>:8080` and set `DASHBOARD_URL=http://<host>:8080`, so the platform API accepts sign-ins from that origin.
 
 ## Local development
 
@@ -49,12 +49,12 @@ Requirements: Node 20+, pnpm 10, and PostgreSQL 14+ with a user that has `CREATE
 ```bash
 pnpm install
 cp .env.example .env        # set DATABASE_URL and JWT_SECRET
-pnpm --filter @supabase-lite/core build
-pnpm --filter @supabase-lite/api dev        # http://localhost:3001 (runs migrations on start)
-pnpm --filter @supabase-lite/dashboard dev  # http://localhost:3000
+pnpm --filter @lightbase/core build
+pnpm --filter @lightbase/api dev        # http://localhost:3001 (runs migrations on start)
+pnpm --filter @lightbase/dashboard dev  # http://localhost:3000
 ```
 
-By default, storage uses the local disk (`STORAGE_DRIVER=local`, `./data/storage`). Set `STORAGE_DRIVER=s3` and the `STORAGE_*` variables to use MinIO, S3, R2 or similar. Without `RESEND_API_KEY`, confirmation and recovery links are printed to the API log.
+By default, storage uses the local disk (`STORAGE_DRIVER=local`, `./data/storage`). Set `STORAGE_DRIVER=s3` and the `STORAGE_*` variables to use AWS S3, Cloudflare R2, SeaweedFS or any other S3-compatible service. Docker compose bundles SeaweedFS for this. Without `RESEND_API_KEY`, confirmation and recovery links are printed to the API log.
 
 ## How isolation works
 
@@ -74,6 +74,12 @@ Each REST request runs in a transaction, as the right role, with these set:
 - a statement timeout
 
 That means RLS policies, grants and `auth.uid()` behave as they do in Postgres itself. A project's roles cannot see other projects' schemas or the platform tables. `public` is locked down too.
+
+## Security notes
+
+- **Stored database passwords are encrypted.** The owner role's password is kept in the platform database as AES-256-GCM ciphertext (`enc:v1:…`), keyed from `ENCRYPTION_KEY` (or `JWT_SECRET` when unset). Postgres only ever receives a SCRAM-SHA-256 verifier, so the plaintext never appears in `pg_authid` or statement logs. Plaintext values from older installs are encrypted on startup.
+- **Dashboard sessions use cookies.** Signing in sets an `HttpOnly` cookie, `lb_session`, scoped to `/platform`. JavaScript never sees the token. Writes that use the cookie must come from an origin listed in `DASHBOARD_URL`, which blocks CSRF. Changing your password or choosing *Sign out everywhere* revokes every other session.
+- Scripts can still use `Authorization: Bearer <token>` with the token returned by `/platform/auth/login`. The cookie is never accepted on `/v1`.
 
 ## API
 
@@ -137,23 +143,23 @@ Turn realtime on per table in the dashboard (Realtime or Table Editor → Struct
 ## SDK
 
 ```ts
-import { createClient } from '@supabase-lite/sdk'
+import { createClient } from '@lightbase/sdk'
 
-const sl = createClient('http://localhost:3001', ANON_KEY, { projectId: PROJECT_ID })
+const lb = createClient('http://localhost:3001', ANON_KEY, { projectId: PROJECT_ID })
 
-await sl.auth.signUp({ email, password })
-await sl.auth.signInWithPassword({ email, password })
+await lb.auth.signUp({ email, password })
+await lb.auth.signInWithPassword({ email, password })
 
-const { data, error, count } = await sl.from('todos')
+const { data, error, count } = await lb.from('todos')
   .select('id, title, owner:profiles(name)', { count: 'exact' })
   .eq('done', false).order('id', { ascending: false }).range(0, 9)
 
-await sl.from('todos').insert({ title: 'Ship it' }).select().single()
-await sl.rpc('add_numbers', { a: 1, b: 2 })
+await lb.from('todos').insert({ title: 'Ship it' }).select().single()
+await lb.rpc('add_numbers', { a: 1, b: 2 })
 
-await sl.storage.from('avatars').upload('me.png', file, { upsert: true })
+await lb.storage.from('avatars').upload('me.png', file, { upsert: true })
 
-sl.channel('todos')
+lb.channel('todos')
   .on('postgres_changes', { event: '*', table: 'todos' }, (p) => console.log(p))
   .subscribe()
 ```
@@ -161,12 +167,12 @@ sl.channel('todos')
 ## Testing
 
 ```bash
-# Unit tests and API integration tests (need a Postgres; default postgres:postgres@127.0.0.1:5432/supabase_lite_test)
-createdb supabase_lite_test
-pnpm --filter @supabase-lite/api test
+# Unit tests and API integration tests (need a Postgres; default postgres:postgres@127.0.0.1:5432/lightbase_test)
+createdb lightbase_test
+pnpm --filter @lightbase/api test
 
 # SDK end-to-end tests against a running API
-SL_API_URL=http://localhost:3001 pnpm --filter @supabase-lite/sdk test
+LB_API_URL=http://localhost:3001 pnpm --filter @lightbase/sdk test
 
 pnpm typecheck
 ```
@@ -179,7 +185,10 @@ See [`.env.example`](.env.example) for every variable. The most important ones:
 |---|---|---|
 | `DATABASE_URL` | — | Superuser or a `CREATEROLE` user |
 | `JWT_SECRET` | — | 32+ random characters in production |
-| `DASHBOARD_URL` | `http://localhost:3000` | Allowed CORS origin for the platform API |
+| `ENCRYPTION_KEY` | `JWT_SECRET` | Key for secrets stored at rest. Don't change it after first start |
+| `DASHBOARD_URL` | `http://localhost:3000` | Dashboard origin(s), comma separated. Used for CORS and the CSRF check |
+| `SESSION_COOKIE_SAMESITE` | `lax` | `lax`, `strict` or `none` |
+| `SESSION_COOKIE_SECURE` | https → `true` | Secure flag on the session cookie |
 | `API_PUBLIC_URL` | `http://localhost:3001` | Used in signed URLs and emails |
 | `STORAGE_DRIVER` | `local` | `local` or `s3` |
 | `PLATFORM_ALLOW_SIGNUP` | `true` | Allow dashboard registrations |

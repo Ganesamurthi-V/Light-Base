@@ -1,7 +1,7 @@
 /**
  * End-to-end tests against a real PostgreSQL database.
  *
- *   TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/supabase_lite_test pnpm test
+ *   TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/lightbase_test pnpm test
  *
  * Skipped automatically when the database is unreachable.
  */
@@ -33,7 +33,7 @@ async function dbAvailable(): Promise<boolean> {
 
 const available = await dbAvailable()
 
-describe.skipIf(!available)('Supabase Lite API (integration)', () => {
+describe.skipIf(!available)('Lightbase API (integration)', () => {
   let server: http.Server
   let base: string
   let stopRealtime: () => Promise<void>
@@ -332,7 +332,7 @@ describe.skipIf(!available)('Supabase Lite API (integration)', () => {
 
   it('accepts custom API keys and revokes them', async () => {
     const created = await platform('POST', `/platform/projects/${project.id}/api-keys`, { name: 'backend', role: 'service_role' })
-    expect(created.body.key).toMatch(/^sl_sk_/)
+    expect(created.body.key).toMatch(/^lb_sk_/)
     const r = await rest(project, 'GET', '/todos', { key: created.body.key })
     expect(r.body).toHaveLength(4)
     await platform('DELETE', `/platform/projects/${project.id}/api-keys/${created.body.id}`)
@@ -577,6 +577,132 @@ describe.skipIf(!available)('Supabase Lite API (integration)', () => {
     expect(overview.body.database.tables).toBeGreaterThanOrEqual(3)
     expect(overview.body.auth.total).toBeGreaterThanOrEqual(2)
     expect(overview.body.requests.hourly).toHaveLength(24)
+  })
+
+  // ─── Secret encryption ─────────────────────────────────────────────────────
+
+  it('stores project database passwords encrypted and works with them', async () => {
+    const info = await platform('GET', `/platform/projects/${project.id}/database`)
+    const stored = (await pool.query('SELECT db_password FROM projects WHERE id = $1', [project.id])).rows[0].db_password
+    expect(stored).toMatch(/^enc:v1:/)
+    expect(stored).not.toContain(info.body.password)
+
+    // Postgres only ever received a SCRAM verifier, never the password itself
+    const role = await pool.query('SELECT rolpassword FROM pg_authid WHERE rolname = $1', [info.body.user])
+    expect(role.rows[0].rolpassword).toMatch(/^SCRAM-SHA-256\$4096:/)
+
+    // The decrypted password logs in, and the dashboard's owner connection still works
+    const c = new pg.Client({ connectionString: dbUrl.replace(/\/\/[^@]+@/, `//${info.body.user}:${info.body.password}@`) })
+    await c.connect()
+    await c.end()
+    const viaEditor = await platform('POST', `/platform/projects/${project.id}/sql`, { query: 'select current_user as u' })
+    expect(viaEditor.body.rows[0].u).toBe(info.body.user)
+  })
+
+  it('encrypts legacy plaintext passwords at startup', async () => {
+    const { reconcileProjects } = await import('../src/projects/provisioning.js')
+    const { invalidateProjectCache } = await import('../src/middleware/resolveProject.js')
+    const legacy = 'legacy-plaintext-password-123'
+    const owner = `${project.db_schema}_owner`
+    await pool.query(`ALTER ROLE "${owner}" PASSWORD '${legacy}'`)
+    await pool.query('UPDATE projects SET db_password = $1 WHERE id = $2', [legacy, project.id])
+    invalidateProjectCache(project.id)
+
+    // Plaintext rows still work until the next startup…
+    expect((await platform('POST', `/platform/projects/${project.id}/sql`, { query: 'select 1 as x' })).body.rows[0].x).toBe(1)
+
+    await reconcileProjects()
+    invalidateProjectCache(project.id)
+    const stored = (await pool.query('SELECT db_password FROM projects WHERE id = $1', [project.id])).rows[0].db_password
+    expect(stored).toMatch(/^enc:v1:/)
+    const info = await platform('GET', `/platform/projects/${project.id}/database`)
+    expect(info.body.password).toBe(legacy)
+    expect((await platform('POST', `/platform/projects/${project.id}/sql`, { query: 'select 2 as x' })).body.rows[0].x).toBe(2)
+  })
+
+  // ─── Dashboard cookie sessions ─────────────────────────────────────────────
+
+  it('signs the dashboard in with an HttpOnly session cookie', async () => {
+    const DASH = 'http://localhost:3000'
+    const email = `cookie-${Date.now()}@example.com`
+    const reg = await call('POST', '/platform/auth/register', { body: { email, password: 'password123' }, headers: { origin: DASH } })
+    expect(reg.status).toBe(201)
+    const setCookie = reg.headers.get('set-cookie') ?? ''
+    expect(setCookie).toMatch(/^lb_session=[^;]+/)
+    expect(setCookie).toMatch(/HttpOnly/i)
+    expect(setCookie).toMatch(/SameSite=Lax/i)
+    expect(setCookie).toMatch(/Path=\/platform/i)
+    const cookie = setCookie.split(';')[0]
+
+    // The cookie alone authenticates reads
+    const me = await call('GET', '/platform/auth/me', { headers: { cookie } })
+    expect(me.body.email).toBe(email)
+    expect(me.body.session_version).toBeUndefined()
+
+    // CSRF: cookie-authenticated writes need a dashboard Origin
+    const noOrigin = await call('POST', '/platform/projects', { body: { name: 'x' }, headers: { cookie } })
+    expect(noOrigin.status).toBe(403)
+    const evil = await call('POST', '/platform/projects', { body: { name: 'x' }, headers: { cookie, origin: 'https://evil.example' } })
+    expect(evil.status).toBe(403)
+    const ok = await call('POST', '/platform/projects', { body: { name: 'cookie project' }, headers: { cookie, origin: DASH } })
+    expect(ok.status).toBe(201)
+    // A foreign origin cannot even log in through the browser
+    const evilLogin = await call('POST', '/platform/auth/login', { body: { email, password: 'password123' }, headers: { origin: 'https://evil.example' } })
+    expect(evilLogin.status).toBe(403)
+
+    // CORS: credentials are allowed for the dashboard origin only
+    const pre = await fetch(`${base}/platform/projects`, { method: 'OPTIONS', headers: { origin: DASH, 'access-control-request-method': 'POST' } })
+    expect(pre.headers.get('access-control-allow-origin')).toBe(DASH)
+    expect(pre.headers.get('access-control-allow-credentials')).toBe('true')
+    const preEvil = await fetch(`${base}/platform/projects`, { method: 'OPTIONS', headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST' } })
+    expect(preEvil.headers.get('access-control-allow-origin')).toBeNull()
+
+    // The session cookie is never accepted by the project APIs
+    const v1 = await call('GET', `/v1/projects/${ok.body.id}/rest/v1/`, { headers: { cookie } })
+    expect(v1.status).toBe(401)
+
+    // Local logout clears the cookie
+    const out = await call('POST', '/platform/auth/logout', { body: {}, headers: { cookie, origin: DASH } })
+    expect(out.status).toBe(204)
+    expect(out.headers.get('set-cookie')).toMatch(/lb_session=;.*Expires=Thu, 01 Jan 1970/i)
+
+    await call('DELETE', `/platform/projects/${ok.body.id}`, { headers: { cookie, origin: DASH } })
+  })
+
+  it('revokes sessions on sign-out everywhere and password change', async () => {
+    const DASH = 'http://localhost:3000'
+    const email = `revoke-${Date.now()}@example.com`
+    const reg = await call('POST', '/platform/auth/register', { body: { email, password: 'password123' } })
+    const own = await call('POST', '/platform/projects', { body: { name: 'revoke' }, headers: { authorization: `Bearer ${reg.body.token}` } })
+    const login = await call('POST', '/platform/auth/login', { body: { email, password: 'password123' }, headers: { origin: DASH } })
+    const cookieA = login.headers.get('set-cookie')!.split(';')[0]
+    const tokenB = reg.body.token
+    const authed = (h: Record<string, string>) => call('GET', '/platform/auth/me', { headers: h })
+    expect((await authed({ cookie: cookieA })).status).toBe(200)
+    expect((await authed({ authorization: `Bearer ${tokenB}` })).status).toBe(200)
+
+    // Changing the password keeps the current session (fresh cookie) and revokes the rest
+    const changed = await call('POST', '/platform/auth/password', {
+      body: { current_password: 'password123', new_password: 'password456' }, headers: { cookie: cookieA, origin: DASH },
+    })
+    expect(changed.status).toBe(200)
+    const cookieA2 = changed.headers.get('set-cookie')!.split(';')[0]
+    expect((await authed({ cookie: cookieA2 })).status).toBe(200)
+    expect((await authed({ cookie: cookieA })).status).toBe(401)
+    expect((await authed({ authorization: `Bearer ${tokenB}` })).status).toBe(401)
+    // …including on the project APIs, where a platform token acts as the owner
+    const v1 = await call('GET', `/v1/projects/${own.body.id}/rest/v1/`, { headers: { authorization: `Bearer ${tokenB}` } })
+    expect(v1.status).toBe(401)
+
+    // Sign out everywhere
+    const login2 = await call('POST', '/platform/auth/login', { body: { email, password: 'password456' } })
+    const out = await call('POST', '/platform/auth/logout', { body: { scope: 'global' }, headers: { cookie: cookieA2, origin: DASH } })
+    expect(out.status).toBe(204)
+    expect((await authed({ cookie: cookieA2 })).status).toBe(401)
+    expect((await authed({ authorization: `Bearer ${login2.body.token}` })).status).toBe(401)
+
+    const fresh = await call('POST', '/platform/auth/login', { body: { email, password: 'password456' } })
+    await call('DELETE', `/platform/projects/${own.body.id}`, { headers: { authorization: `Bearer ${fresh.body.token}` } })
   })
 
   it('exposes and resets direct database credentials', async () => {

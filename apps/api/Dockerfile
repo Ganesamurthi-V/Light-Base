@@ -10,14 +10,14 @@ COPY packages/core/package.json ./packages/core/
 COPY apps/api/package.json ./apps/api/
 COPY apps/sdk/package.json ./apps/sdk/
 COPY apps/dashboard/package.json ./apps/dashboard/
-RUN pnpm install --frozen-lockfile --filter @supabase-lite/api...
+RUN pnpm install --frozen-lockfile --filter @lightbase/api...
 
 # ── Build core + api ──────────────────────────────────────────────────────────
 FROM deps AS builder
 COPY tsconfig.base.json ./
 COPY packages/core ./packages/core
 COPY apps/api ./apps/api
-RUN pnpm --filter @supabase-lite/core build && pnpm --filter @supabase-lite/api build
+RUN pnpm --filter @lightbase/core build && pnpm --filter @lightbase/api build
 
 # ── Runtime ───────────────────────────────────────────────────────────────────
 FROM base AS runner

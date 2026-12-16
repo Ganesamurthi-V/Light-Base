@@ -9,14 +9,14 @@ COPY packages/core/package.json ./packages/core/
 COPY apps/api/package.json ./apps/api/
 COPY apps/sdk/package.json ./apps/sdk/
 COPY apps/dashboard/package.json ./apps/dashboard/
-RUN pnpm install --frozen-lockfile --filter @supabase-lite/dashboard
+RUN pnpm install --frozen-lockfile --filter @lightbase/dashboard
 
 FROM deps AS builder
 # The API URL is inlined into the browser bundle at build time.
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1
 COPY apps/dashboard ./apps/dashboard
-RUN pnpm --filter @supabase-lite/dashboard build
+RUN pnpm --filter @lightbase/dashboard build
 
 FROM node:22-alpine AS runner
 WORKDIR /app

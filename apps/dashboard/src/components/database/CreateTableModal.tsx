@@ -89,13 +89,13 @@ export function CreateTableModal({ projectId, tables, open, onClose, onCreated }
                   <tr key={c.key}>
                     <td><input className="input h-8 font-mono" value={c.name} onChange={e => set(c.key, { name: e.target.value })} placeholder="column_name" /></td>
                     <td>
-                      <input className="input h-8 font-mono" list="sl-col-types" value={c.type} onChange={e => set(c.key, { type: e.target.value })} />
+                      <input className="input h-8 font-mono" list="lb-col-types" value={c.type} onChange={e => set(c.key, { type: e.target.value })} />
                     </td>
                     <td>
                       {c.identity
                         ? <span className="badge-gray">identity</span>
-                        : <input className="input h-8 font-mono" list={`sl-def-${c.key}`} value={c.default ?? ''} onChange={e => set(c.key, { default: e.target.value })} placeholder="NULL" />}
-                      <datalist id={`sl-def-${c.key}`}>{(DEFAULT_SUGGESTIONS[c.type] ?? []).map(d => <option key={d} value={d} />)}</datalist>
+                        : <input className="input h-8 font-mono" list={`lb-def-${c.key}`} value={c.default ?? ''} onChange={e => set(c.key, { default: e.target.value })} placeholder="NULL" />}
+                      <datalist id={`lb-def-${c.key}`}>{(DEFAULT_SUGGESTIONS[c.type] ?? []).map(d => <option key={d} value={d} />)}</datalist>
                     </td>
                     <td>
                       <select className="input h-8 font-mono" value={c.fk ?? ''} onChange={e => set(c.key, { fk: e.target.value || undefined })}>
@@ -114,7 +114,7 @@ export function CreateTableModal({ projectId, tables, open, onClose, onCreated }
               </tbody>
             </table>
           </div>
-          <datalist id="sl-col-types">{COLUMN_TYPES.map(t => <option key={t} value={t} />)}</datalist>
+          <datalist id="lb-col-types">{COLUMN_TYPES.map(t => <option key={t} value={t} />)}</datalist>
           <div className="flex items-center gap-3 mt-3">
             <button type="button" className="btn-secondary btn-sm" onClick={() => setCols(cs => [...cs, blank()])}><Plus size={14} /> Add column</button>
             <span className="hint flex items-center gap-1"><KeyRound size={12} /> Tables need a primary key to edit rows from the dashboard.</span>

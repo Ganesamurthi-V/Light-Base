@@ -1,6 +1,6 @@
 import type pg from 'pg'
-import { BadRequestError, NotFoundError } from '@supabase-lite/core'
-import type { FilterOperator } from '@supabase-lite/core'
+import { BadRequestError, NotFoundError } from '@lightbase/core'
+import type { FilterOperator } from '@lightbase/core'
 import { ident, quoteIdent, assertIdentifier } from '../lib/sql.js'
 import { getColumnMeta, getForeignKeys, getPrimaryKey, getTableMeta, listFunctions } from './introspection.js'
 import type { ForeignKey } from './introspection.js'

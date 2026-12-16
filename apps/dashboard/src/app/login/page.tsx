@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
-import { platformAuth, getToken, API_URL } from '@/lib/api'
+import { platformAuth, API_URL } from '@/lib/api'
 import { useAuthStore } from '@/lib/authStore'
 import { ErrorBox, Logo, Spinner } from '@/components/ui'
 
@@ -16,7 +16,7 @@ const FEATURES = [
 
 export default function LoginPage() {
   const router = useRouter()
-  const setAuth = useAuthStore(s => s.setAuth)
+  const { setUser, loadSession } = useAuthStore()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<unknown>(null)
@@ -25,12 +25,12 @@ export default function LoginPage() {
   const [status, setStatus] = useState<{ signup_enabled: boolean; has_users: boolean } | null>(null)
 
   useEffect(() => {
-    if (getToken()) router.replace('/projects')
+    loadSession(true).then(user => { if (user) router.replace('/projects') })
     platformAuth.status().then(s => {
       setStatus(s)
       if (!s.has_users) setMode('register')
     }).catch(setError)
-  }, [router])
+  }, [router, loadSession])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -38,8 +38,8 @@ export default function LoginPage() {
     setLoading(true)
     try {
       const fn = mode === 'login' ? platformAuth.login : platformAuth.register
-      const { token, user } = await fn(email, password)
-      setAuth(token, user)
+      const { user } = await fn(email, password)
+      setUser(user)
       router.push('/projects')
     } catch (err) {
       setError(err)
@@ -54,7 +54,7 @@ export default function LoginPage() {
       <section className="relative lg:col-span-7 border-b-4 lg:border-b-0 lg:border-r-4 border-black swiss-grid-pattern overflow-hidden p-8 md:p-12 flex flex-col justify-between min-h-[46vh]">
         <div className="flex items-center gap-3">
           <Logo />
-          <span className="text-sm font-black uppercase tracking-[0.12em]">Supabase Lite</span>
+          <span className="text-sm font-black uppercase tracking-[0.12em]">Lightbase</span>
         </div>
 
         <div aria-hidden className="pointer-events-none absolute right-[-6rem] top-[12%] h-80 w-80 rounded-full bg-swiss-accent shadow-[0_0_0_16px_rgba(255,48,0,0.1)]" />

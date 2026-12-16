@@ -1,10 +1,10 @@
-import type { Fetch, SLError, SLSession, SLUser, SupportedStorage } from './types.js'
+import type { Fetch, LBError, LBSession, LBUser, SupportedStorage } from './types.js'
 import { requestJson } from './fetch.js'
 
 export type AuthChangeEvent =
   | 'INITIAL_SESSION' | 'SIGNED_IN' | 'SIGNED_OUT' | 'TOKEN_REFRESHED' | 'USER_UPDATED' | 'PASSWORD_RECOVERY'
 
-type AuthListener = (event: AuthChangeEvent, session: SLSession | null) => void
+type AuthListener = (event: AuthChangeEvent, session: LBSession | null) => void
 
 export interface AuthOptions {
   /** Persist the session (localStorage in browsers). Default: true in browsers */
@@ -26,13 +26,13 @@ class MemoryStorage implements SupportedStorage {
 
 const isBrowser = () => typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
 
-type AuthResult<T> = { data: T; error: SLError | null }
+type AuthResult<T> = { data: T; error: LBError | null }
 
 export class AuthClient {
-  private session: SLSession | null = null
+  private session: LBSession | null = null
   private listeners = new Set<AuthListener>()
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
-  private refreshing: Promise<AuthResult<{ session: SLSession | null }>> | null = null
+  private refreshing: Promise<AuthResult<{ session: LBSession | null }>> | null = null
   private readonly storage: SupportedStorage
   private readonly storageKey: string
   private readonly persist: boolean
@@ -50,7 +50,7 @@ export class AuthClient {
     this.persist = opts.persistSession ?? isBrowser()
     this.autoRefresh = opts.autoRefreshToken ?? true
     this.storage = opts.storage ?? (isBrowser() ? window.localStorage : new MemoryStorage())
-    this.storageKey = opts.storageKey ?? `sl-${projectId}-auth`
+    this.storageKey = opts.storageKey ?? `lb-${projectId}-auth`
     this.initialized = this.initialize(opts.detectSessionInUrl ?? isBrowser())
   }
 
@@ -82,7 +82,7 @@ export class AuthClient {
       try {
         const raw = await this.storage.getItem(this.storageKey)
         if (raw) {
-          const stored = JSON.parse(raw) as SLSession
+          const stored = JSON.parse(raw) as LBSession
           if (stored.expires_at * 1000 > Date.now() + 10_000) {
             this.session = stored
             this.scheduleRefresh()
@@ -102,7 +102,7 @@ export class AuthClient {
     }
   }
 
-  private async saveSession(session: SLSession | null, event?: AuthChangeEvent): Promise<void> {
+  private async saveSession(session: LBSession | null, event?: AuthChangeEvent): Promise<void> {
     this.session = session
     if (this.persist) {
       if (session) await this.storage.setItem(this.storageKey, JSON.stringify(session))
@@ -136,7 +136,7 @@ export class AuthClient {
   }
 
   private fetchUser(token: string) {
-    return requestJson<SLUser>(this.fetchImpl, `${this.url}/auth/user`, { method: 'GET', headers: this.authHeaders(token) })
+    return requestJson<LBUser>(this.fetchImpl, `${this.url}/auth/user`, { method: 'GET', headers: this.authHeaders(token) })
   }
 
   /** Current access token, if signed in */
@@ -155,7 +155,7 @@ export class AuthClient {
     emailOrCreds: string | { email: string; password: string; options?: { data?: Record<string, unknown>; redirectTo?: string } },
     password?: string,
     options?: { data?: Record<string, unknown>; redirectTo?: string },
-  ): Promise<AuthResult<{ user: SLUser | null; session: SLSession | null }>> {
+  ): Promise<AuthResult<{ user: LBUser | null; session: LBSession | null }>> {
     const creds = typeof emailOrCreds === 'string'
       ? { email: emailOrCreds, password: password ?? '', options }
       : emailOrCreds
@@ -173,17 +173,17 @@ export class AuthClient {
   async signInWithPassword(
     emailOrCreds: string | { email: string; password: string },
     password?: string,
-  ): Promise<AuthResult<{ user: SLUser | null; session: SLSession | null }>> {
+  ): Promise<AuthResult<{ user: LBUser | null; session: LBSession | null }>> {
     const creds = typeof emailOrCreds === 'string' ? { email: emailOrCreds, password: password ?? '' } : emailOrCreds
-    const { data, error } = await this.post<SLSession>('/token?grant_type=password', creds)
+    const { data, error } = await this.post<LBSession>('/token?grant_type=password', creds)
     if (error || !data) return { data: { user: null, session: null }, error }
     await this.saveSession(data, 'SIGNED_IN')
     return { data: { user: data.user, session: data }, error: null }
   }
 
-  async signOut(opts: { scope?: 'local' | 'global' } = {}): Promise<{ error: SLError | null }> {
+  async signOut(opts: { scope?: 'local' | 'global' } = {}): Promise<{ error: LBError | null }> {
     const s = this.session
-    let error: SLError | null = null
+    let error: LBError | null = null
     if (s) {
       const r = await this.post('/logout', { refresh_token: s.refresh_token, scope: opts.scope ?? 'local' }, s.access_token)
       error = r.error
@@ -192,7 +192,7 @@ export class AuthClient {
     return { error }
   }
 
-  async getSession(): Promise<AuthResult<{ session: SLSession | null }>> {
+  async getSession(): Promise<AuthResult<{ session: LBSession | null }>> {
     await this.initialized
     if (this.session && this.session.expires_at * 1000 < Date.now() + 10_000) {
       return this.refreshSession()
@@ -200,19 +200,19 @@ export class AuthClient {
     return { data: { session: this.session }, error: null }
   }
 
-  async getUser(): Promise<AuthResult<{ user: SLUser | null }>> {
+  async getUser(): Promise<AuthResult<{ user: LBUser | null }>> {
     await this.initialized
     if (!this.session) return { data: { user: null }, error: null }
     const { data, error } = await this.fetchUser(this.session.access_token)
     return { data: { user: data }, error }
   }
 
-  async refreshSession(): Promise<AuthResult<{ session: SLSession | null }>> {
+  async refreshSession(): Promise<AuthResult<{ session: LBSession | null }>> {
     if (this.refreshing) return this.refreshing
     const current = this.session
     if (!current) return { data: { session: null }, error: { message: 'No session' } }
     this.refreshing = (async () => {
-      const { data, error } = await this.post<SLSession>('/token?grant_type=refresh_token', { refresh_token: current.refresh_token }, '')
+      const { data, error } = await this.post<LBSession>('/token?grant_type=refresh_token', { refresh_token: current.refresh_token }, '')
       if (error || !data) {
         // Only drop the session when the server rejected the token (not on network errors)
         if (error?.status && error.status >= 400 && error.status < 500) await this.saveSession(null, 'SIGNED_OUT')
@@ -229,42 +229,42 @@ export class AuthClient {
   }
 
   /** Use a session obtained elsewhere (e.g. from a server) */
-  async setSession(session: { access_token: string; refresh_token: string }): Promise<AuthResult<{ session: SLSession | null }>> {
+  async setSession(session: { access_token: string; refresh_token: string }): Promise<AuthResult<{ session: LBSession | null }>> {
     const { data, error } = await this.fetchUser(session.access_token)
     if (error || !data) return { data: { session: null }, error }
     let exp = Math.floor(Date.now() / 1000) + 3600
     try {
       exp = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp ?? exp
     } catch { /* keep default */ }
-    const full: SLSession = {
+    const full: LBSession = {
       ...session, token_type: 'bearer', expires_at: exp, expires_in: exp - Math.floor(Date.now() / 1000), user: data,
     }
     await this.saveSession(full, 'SIGNED_IN')
     return { data: { session: full }, error: null }
   }
 
-  async updateUser(attrs: { email?: string; password?: string; data?: Record<string, unknown> }): Promise<AuthResult<{ user: SLUser | null }>> {
+  async updateUser(attrs: { email?: string; password?: string; data?: Record<string, unknown> }): Promise<AuthResult<{ user: LBUser | null }>> {
     if (!this.session) return { data: { user: null }, error: { message: 'Not signed in' } }
-    const { data, error } = await requestJson<SLUser>(this.fetchImpl, `${this.url}/auth/user`, {
+    const { data, error } = await requestJson<LBUser>(this.fetchImpl, `${this.url}/auth/user`, {
       method: 'PUT', headers: this.authHeaders(), body: JSON.stringify(attrs),
     })
     if (data && this.session) await this.saveSession({ ...this.session, user: data }, 'USER_UPDATED')
     return { data: { user: data }, error }
   }
 
-  async resetPasswordForEmail(email: string, opts: { redirectTo?: string } = {}): Promise<{ error: SLError | null }> {
+  async resetPasswordForEmail(email: string, opts: { redirectTo?: string } = {}): Promise<{ error: LBError | null }> {
     const { error } = await this.post('/recover', { email, redirect_to: opts.redirectTo }, '')
     return { error }
   }
 
-  async resend(email: string, opts: { redirectTo?: string } = {}): Promise<{ error: SLError | null }> {
+  async resend(email: string, opts: { redirectTo?: string } = {}): Promise<{ error: LBError | null }> {
     const { error } = await this.post('/resend', { email, redirect_to: opts.redirectTo }, '')
     return { error }
   }
 
   /** Exchange a confirmation / recovery token for a session */
-  async verifyOtp(params: { type: 'signup' | 'recovery'; token: string }): Promise<AuthResult<{ session: SLSession | null }>> {
-    const { data, error } = await this.post<SLSession>('/verify', params, '')
+  async verifyOtp(params: { type: 'signup' | 'recovery'; token: string }): Promise<AuthResult<{ session: LBSession | null }>> {
+    const { data, error } = await this.post<LBSession>('/verify', params, '')
     if (error || !data) return { data: { session: null }, error }
     await this.saveSession(data, params.type === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN')
     return { data: { session: data }, error: null }

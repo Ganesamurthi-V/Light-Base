@@ -62,13 +62,16 @@ export class LocalDriver implements StorageDriver {
   }
 }
 
-// ─── S3 / MinIO ───────────────────────────────────────────────────────────────
+// ─── S3-compatible (AWS S3, SeaweedFS, R2, …) ───────────────────────────────────────────────────────────────
 
 export class S3Driver implements StorageDriver {
   name = 's3'
   private client: S3Client
 
   constructor(private readonly bucket: string) {
+    if (!config.storageAccessKey || !config.storageSecretKey) {
+      throw new Error('STORAGE_DRIVER=s3 requires STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY')
+    }
     this.client = new S3Client({
       endpoint: config.storageEndpoint,
       region: config.storageRegion,
@@ -124,11 +127,21 @@ export const storage: StorageDriver = config.storageDriver === 's3'
   ? new S3Driver(config.storageBucket)
   : new LocalDriver(path.resolve(config.storageLocalPath))
 
-export async function initStorage(): Promise<void> {
-  try {
-    await storage.init()
-    console.log(`[storage] Using ${storage.name} driver`)
-  } catch (err: any) {
-    console.error(`[storage] Failed to initialise ${storage.name} driver: ${err?.message ?? err}`)
+/** Initialise the driver, retrying while an S3 service is still starting up. */
+export async function initStorage(attempts = 10, delayMs = 2000): Promise<void> {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      await storage.init()
+      console.log(`[storage] Using ${storage.name} driver`)
+      return
+    } catch (err: any) {
+      const msg = err?.message ?? String(err)
+      if (i === attempts) {
+        console.error(`[storage] Failed to initialise ${storage.name} driver: ${msg}`)
+        return
+      }
+      console.warn(`[storage] ${storage.name} driver not ready (${msg}), retrying (${i}/${attempts})`)
+      await new Promise(r => setTimeout(r, delayMs))
+    }
   }
 }

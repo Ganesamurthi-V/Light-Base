@@ -1,11 +1,11 @@
-// ─── Supabase-Lite JavaScript SDK ────────────────────────────────────────────
+// ─── Lightbase JavaScript SDK ────────────────────────────────────────────
 import { AuthClient } from './auth.js'
 import type { AuthOptions } from './auth.js'
 import { QueryBuilder } from './query.js'
 import { StorageClient } from './storage.js'
 import { RealtimeClient, RealtimeChannel } from './realtime.js'
 import { requestJson } from './fetch.js'
-import type { Fetch, SLError } from './types.js'
+import type { Fetch, LBError } from './types.js'
 
 export * from './types.js'
 export { QueryBuilder } from './query.js'
@@ -17,7 +17,7 @@ export type { Bucket, FileObject } from './storage.js'
 export { RealtimeClient, RealtimeChannel } from './realtime.js'
 export type { ChangePayload, ChangeEvent, ChannelStatus } from './realtime.js'
 
-export interface SLClientOptions {
+export interface LBClientOptions {
   /** API base URL, e.g. http://localhost:3001 */
   apiUrl: string
   /** Project anon key (or a service role key on servers) */
@@ -28,7 +28,7 @@ export interface SLClientOptions {
   global?: { fetch?: Fetch; headers?: Record<string, string> }
 }
 
-export class SupabaseLiteClient {
+export class LightbaseClient {
   readonly auth: AuthClient
   readonly storage: StorageClient
   readonly realtime: RealtimeClient
@@ -39,7 +39,7 @@ export class SupabaseLiteClient {
   private readonly fetchImpl: Fetch
   private readonly extraHeaders: Record<string, string>
 
-  constructor(options: SLClientOptions) {
+  constructor(options: LBClientOptions) {
     // Accept the "project URL" form too (…/v1/projects/<id>)
     this.apiUrl = options.apiUrl.replace(/\/+$/, '').replace(/\/v1\/projects\/[^/]+$/, '')
     this.projectId = options.projectId
@@ -76,7 +76,7 @@ export class SupabaseLiteClient {
   }
 
   /** Call a Postgres function */
-  rpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<{ data: T | null; error: SLError | null }> {
+  rpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<{ data: T | null; error: LBError | null }> {
     return requestJson<T>(this.fetchImpl, `${this.baseUrl}/rest/v1/rpc/${encodeURIComponent(fn)}`, {
       method: 'POST',
       headers: { ...this.headers(), 'Content-Type': 'application/json' },
@@ -84,7 +84,7 @@ export class SupabaseLiteClient {
     })
   }
 
-  /** Create a realtime channel: sl.channel('room').on('postgres_changes', {...}, cb).subscribe() */
+  /** Create a realtime channel: lb.channel('room').on('postgres_changes', {...}, cb).subscribe() */
   channel(name: string): RealtimeChannel {
     return this.realtime.channel(name)
   }
@@ -97,12 +97,12 @@ export class SupabaseLiteClient {
 /**
  * Create a client.
  *
- *   const sl = createClient('http://localhost:3001', '<anon key>', { projectId: '<project id>' })
+ *   const lb = createClient('http://localhost:3001', '<anon key>', { projectId: '<project id>' })
  */
 export function createClient(
   apiUrl: string,
   anonKey: string,
-  options: { projectId: string } & Omit<SLClientOptions, 'apiUrl' | 'anonKey' | 'projectId'>,
-): SupabaseLiteClient {
-  return new SupabaseLiteClient({ apiUrl, anonKey, ...options })
+  options: { projectId: string } & Omit<LBClientOptions, 'apiUrl' | 'anonKey' | 'projectId'>,
+): LightbaseClient {
+  return new LightbaseClient({ apiUrl, anonKey, ...options })
 }

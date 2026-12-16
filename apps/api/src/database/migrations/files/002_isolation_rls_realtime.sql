@@ -70,7 +70,7 @@ BEGIN
     body := payload::text;
   END IF;
 
-  PERFORM pg_notify('supabase_lite_changes', body);
+  PERFORM pg_notify('lightbase_changes', body);
   RETURN NULL;
 END;
 $$;
