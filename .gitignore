@@ -18,7 +18,8 @@ build/
 *.log
 npm-debug.log*
 pnpm-debug.log*
-logs/
+# Root-level logs only. The dashboard has a logs/ page route.
+/logs/
 
 # Editor
 .vscode/
