@@ -17,9 +17,9 @@ export default function AuthPage() {
   const [tab, setTab] = useState<'users' | 'settings'>('users')
   return (
     <>
-      <PageHeader index="04. Authentication" title="Auth"
+      <PageHeader index="04. Authentication" title="Authentication"
         description="End users of your app. Passwords are bcrypt-hashed; sessions use short-lived JWTs with rotating refresh tokens." />
-      <div className="flex px-6 md:px-8 border-b-2 border-black">
+      <div className="flex px-6 md:px-8 border-b border-line">
         <button className={tab === 'users' ? 'tab-active' : 'tab'} onClick={() => setTab('users')}>Users</button>
         <button className={tab === 'settings' ? 'tab-active' : 'tab'} onClick={() => setTab('settings')}>Settings</button>
       </div>
@@ -62,7 +62,7 @@ function UsersTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-swiss-dim" />
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-dim" />
           <input className="input pl-8" placeholder="Search by email or id" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search users" />
         </div>
         <button className="btn-secondary" onClick={load} aria-label="Refresh"><RefreshCw size={14} /></button>
@@ -70,22 +70,22 @@ function UsersTab() {
       </div>
       <ErrorBox error={error} />
       {!users ? <Loading /> : users.length === 0 && !query ? (
-        <div className="border-2 border-black">
+        <div className="border border-line">
           <EmptyState icon={<Users size={20} />} title="No users yet"
             action={<button className="btn-primary" onClick={() => setEditing(null)}><Plus size={14} /> Add user</button>}>
             Users appear here when they sign up through your app with <span className="code">auth.signUp()</span>, or when you add them.
           </EmptyState>
         </div>
       ) : (
-        <div className="border-2 border-black overflow-x-auto">
+        <div className="border border-line overflow-x-auto">
           <table className="data-table min-w-[760px]">
             <thead><tr><th>Email</th><th>Status</th><th>Role</th><th>Last sign in</th><th>Created</th><th /></tr></thead>
             <tbody>
               {users.map(u => (
                 <tr key={u.id}>
                   <td>
-                    <p className="font-bold text-sm">{u.email}</p>
-                    <p className="font-mono text-[10px] text-swiss-dim">{u.id}</p>
+                    <p className="font-medium text-sm">{u.email}</p>
+                    <p className="font-mono text-xs text-dim">{u.id}</p>
                   </td>
                   <td className="space-x-1 whitespace-nowrap">
                     {banned(u) ? <span className="badge-red">Banned</span>
@@ -164,18 +164,18 @@ function UserModal({ projectId, user, open, onClose, onSaved }: {
   }
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" eyebrow="Auth" title={user ? 'Edit user' : 'Add user'}
+    <Modal open={open} onClose={onClose} size="lg" title={user ? 'Edit user' : 'Add user'}
       footer={<>
         <button className="btn-secondary" onClick={onClose}>Cancel</button>
         <button className="btn-primary" form="user-form" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </>}>
       <form id="user-form" onSubmit={submit} className="space-y-4">
         {user && (
-          <div className="grid grid-cols-2 gap-4 text-xs border-2 border-black p-3 bg-swiss-muted">
+          <div className="grid grid-cols-2 gap-4 text-xs border border-line p-3 bg-surface-2">
             <div><p className="label">User ID</p><CopyField value={user.id} /></div>
             <div className="space-y-1"><p className="label">Activity</p>
               <p>Created {formatDate(user.created_at, true)}</p><p>Last sign in {timeAgo(user.last_sign_in_at)}</p>
-              {isBanned && <p className="text-swiss-accent-dark font-bold">Banned until {formatDate(user.banned_until, true)}</p>}
+              {isBanned && <p className="text-danger font-medium">Banned until {formatDate(user.banned_until, true)}</p>}
             </div>
           </div>
         )}
@@ -214,7 +214,7 @@ function UserModal({ projectId, user, open, onClose, onSaved }: {
             </Field>
           )}
         </div>
-        {ban && ban !== 'none' && <p className="flex items-center gap-2 text-xs text-swiss-accent-dark"><Ban size={13} /> Banning revokes all of the user’s sessions.</p>}
+        {ban && ban !== 'none' && <p className="flex items-center gap-2 text-xs text-danger"><Ban size={13} /> Banning revokes all of the user’s sessions.</p>}
       </form>
     </Modal>
   )
@@ -273,7 +273,7 @@ function SettingsTab() {
         <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
       </div>
       <aside className="lg:col-span-5">
-        <div className="card-muted swiss-diagonal p-5 space-y-4 lg:sticky lg:top-6">
+        <div className="card-muted p-5 space-y-4 lg:sticky lg:top-6">
           <p className="eyebrow">Endpoints</p>
           {[
             ['Sign up', 'POST /signup'],
@@ -282,7 +282,7 @@ function SettingsTab() {
             ['Current user', 'GET /user'],
             ['Recover', 'POST /recover'],
           ].map(([l, p]) => (
-            <div key={l}><p className="text-[10px] font-bold uppercase tracking-label text-swiss-dim">{l}</p><p className="font-mono text-xs">{p}</p></div>
+            <div key={l}><p className="text-xs font-medium text-dim">{l}</p><p className="font-mono text-xs">{p}</p></div>
           ))}
           <div><p className="label">Base URL</p><CopyField value={authBase} /></div>
           <p className={clsx('hint')}>Emails are sent with Resend when <span className="code">RESEND_API_KEY</span> is set on the server; otherwise links are printed to the server log.</p>
@@ -295,7 +295,7 @@ function SettingsTab() {
 function Row({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-6">
-      <div><p className="text-sm font-bold">{title}</p><p className="hint mt-0.5">{desc}</p></div>
+      <div><p className="text-sm font-medium">{title}</p><p className="hint mt-0.5">{desc}</p></div>
       {children}
     </div>
   )

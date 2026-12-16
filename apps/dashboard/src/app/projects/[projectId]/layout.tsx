@@ -4,25 +4,37 @@ import { usePathname, useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import clsx from 'clsx'
 import {
-  LayoutGrid, Table2, Code2, Users, HardDrive, ShieldCheck, Radio, ScrollText, BookOpen, Key, Settings,
-  ChevronLeft, Menu, X,
+  Home, Table2, SquareTerminal, Users, Archive, ShieldCheck, Radio, List, FileText, Key, Settings, X,
+  type LucideIcon,
 } from 'lucide-react'
 import { projectsApi, type Project } from '@/lib/api'
 import { ProjectContext } from '@/components/ProjectContext'
-import { Loading, Logo } from '@/components/ui'
+import { TopBar } from '@/components/TopBar'
+import { Loading } from '@/components/ui'
 
-const NAV = [
-  { label: 'Overview',     icon: LayoutGrid,  href: '' },
-  { label: 'Table Editor', icon: Table2,      href: 'database' },
-  { label: 'SQL Editor',   icon: Code2,       href: 'editor' },
-  { label: 'Auth',         icon: Users,       href: 'auth' },
-  { label: 'Storage',      icon: HardDrive,   href: 'storage' },
-  { label: 'Policies',     icon: ShieldCheck, href: 'policies' },
-  { label: 'Realtime',     icon: Radio,       href: 'realtime' },
-  { label: 'Logs',         icon: ScrollText,  href: 'logs' },
-  { label: 'API Docs',     icon: BookOpen,    href: 'docs' },
-  { label: 'API Keys',     icon: Key,         href: 'api-keys' },
-  { label: 'Settings',     icon: Settings,    href: 'settings' },
+type NavItem = { label: string; icon: LucideIcon; href: string }
+
+// Grouped like a product console: home, data, platform features, observability, configuration.
+const GROUPS: NavItem[][] = [
+  [{ label: 'Project overview', icon: Home, href: '' }],
+  [
+    { label: 'Table Editor', icon: Table2, href: 'database' },
+    { label: 'SQL Editor', icon: SquareTerminal, href: 'editor' },
+  ],
+  [
+    { label: 'Authentication', icon: Users, href: 'auth' },
+    { label: 'Storage', icon: Archive, href: 'storage' },
+    { label: 'Policies', icon: ShieldCheck, href: 'policies' },
+    { label: 'Realtime', icon: Radio, href: 'realtime' },
+  ],
+  [
+    { label: 'Logs', icon: List, href: 'logs' },
+    { label: 'API Docs', icon: FileText, href: 'docs' },
+  ],
+]
+const BOTTOM: NavItem[] = [
+  { label: 'API Keys', icon: Key, href: 'api-keys' },
+  { label: 'Project Settings', icon: Settings, href: 'settings' },
 ]
 
 export default function ProjectLayout({ children }: { children: React.ReactNode }) {
@@ -44,78 +56,71 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
   useEffect(() => { setMenuOpen(false) }, [pathname])
 
   const base = `/projects/${projectId}`
+  const isActive = (href: string) => href ? pathname.startsWith(`${base}/${href}`) : pathname === base
 
-  const nav = (
-    <nav className="flex-1 overflow-y-auto py-3" aria-label="Project">
-      {NAV.map(({ label, icon: Icon, href }, i) => {
-        const fullHref = href ? `${base}/${href}` : base
-        const active = href ? pathname.startsWith(fullHref) : pathname === base
-        return (
-          <Link
-            key={href}
-            href={fullHref}
-            aria-current={active ? 'page' : undefined}
-            className={clsx(
-              'group relative flex items-center gap-3 h-10 px-5 text-xs font-bold uppercase tracking-[0.08em] transition-colors duration-150',
-              active ? 'bg-black text-white' : 'hover:bg-swiss-muted',
-            )}
-          >
-            <span className={clsx('w-5 text-[10px] tabular-nums', active ? 'text-swiss-accent' : 'text-swiss-dim group-hover:text-swiss-accent')}>
-              {String(i + 1).padStart(2, '0')}
-            </span>
-            <Icon size={14} strokeWidth={2.25} />
-            {label}
-            {active && <span className="absolute right-0 top-0 h-full w-1 bg-swiss-accent" />}
-          </Link>
-        )
-      })}
-    </nav>
-  )
-
-  const header = (
-    <div className="p-5 border-b-4 border-black">
-      <Link href="/projects" className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-label text-swiss-dim hover:text-swiss-accent mb-4">
-        <ChevronLeft size={12} /> All projects
+  /** One navigation entry. In the collapsed rail only the icon shows; labels fade in on hover. */
+  const item = ({ label, icon: Icon, href }: NavItem, expanded: boolean) => {
+    const active = isActive(href)
+    return (
+      <Link
+        key={href}
+        href={href ? `${base}/${href}` : base}
+        aria-current={active ? 'page' : undefined}
+        aria-label={label}
+        title={expanded ? undefined : label}
+        className={clsx(
+          'flex items-center gap-3 h-9 mx-2 px-[9px] rounded-md text-sm whitespace-nowrap transition-colors duration-150',
+          active ? 'bg-surface-3 text-fg' : 'text-dim hover:text-fg hover:bg-surface-2',
+        )}
+      >
+        <Icon size={18} strokeWidth={1.5} className="shrink-0" />
+        <span className={clsx('transition-opacity duration-150', expanded ? 'opacity-100' : 'opacity-0 group-hover/rail:opacity-100')}>{label}</span>
       </Link>
-      <div className="flex items-center gap-3">
-        <Logo size={24} />
-        <div className="min-w-0">
-          <p className="text-sm font-black uppercase tracking-tight truncate">{project?.name ?? '…'}</p>
-          <p className="text-[10px] font-mono text-swiss-dim truncate">{projectId.slice(0, 8)}</p>
-        </div>
+    )
+  }
+
+  const navBody = (expanded: boolean) => (
+    <>
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2" aria-label="Project">
+        {GROUPS.map((group, i) => (
+          <div key={i} className={clsx('space-y-0.5', i > 0 && 'mt-2 pt-2 border-t border-line')}>
+            {group.map(g => item(g, expanded))}
+          </div>
+        ))}
+      </nav>
+      <div className="py-2 border-t border-line space-y-0.5">
+        {BOTTOM.map(g => item(g, expanded))}
       </div>
-    </div>
+    </>
   )
 
   return (
     <ProjectContext.Provider value={{ project, reload }}>
-      <div className="flex h-screen overflow-hidden">
-        {/* Desktop sidebar */}
-        <aside className="hidden lg:flex w-[240px] shrink-0 flex-col border-r-4 border-black bg-white">
-          {header}
-          {nav}
-          <div className="px-5 py-3 border-t-2 border-black text-[10px] font-mono text-swiss-dim truncate">{project?.db_schema}</div>
-        </aside>
+      <div className="flex flex-col h-screen overflow-hidden">
+        <TopBar project={project} onMenu={() => setMenuOpen(true)} />
 
-        {/* Mobile drawer */}
-        {menuOpen && (
-          <div className="lg:hidden fixed inset-0 z-40 bg-black/40" onClick={() => setMenuOpen(false)}>
-            <aside className="flex flex-col w-[260px] h-full bg-white border-r-4 border-black" onClick={e => e.stopPropagation()}>
-              {header}
-              {nav}
-            </aside>
-          </div>
-        )}
+        <div className="flex flex-1 min-h-0">
+          {/* Desktop: a 56px icon rail that widens over the content on hover */}
+          <aside className="hidden lg:block relative w-14 shrink-0">
+            <div className="group/rail absolute inset-y-0 left-0 z-30 flex flex-col w-14 hover:w-52 bg-surface border-r border-line overflow-hidden transition-[width] duration-200 ease-out hover:shadow-2xl hover:shadow-black/60">
+              {navBody(false)}
+            </div>
+          </aside>
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="lg:hidden flex items-center justify-between h-14 px-4 border-b-4 border-black">
-            <button className="btn-icon btn-secondary" onClick={() => setMenuOpen(v => !v)} aria-label="Menu">
-              {menuOpen ? <X size={16} /> : <Menu size={16} />}
-            </button>
-            <span className="text-sm font-black uppercase tracking-tight truncate">{project?.name}</span>
-            <Logo size={22} />
-          </div>
-          <main className="flex-1 overflow-auto">
+          {/* Mobile drawer */}
+          {menuOpen && (
+            <div className="lg:hidden fixed inset-0 z-40 bg-black/60" onClick={() => setMenuOpen(false)}>
+              <aside className="flex flex-col w-64 h-full bg-surface border-r border-line" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between h-12 px-4 border-b border-line">
+                  <span className="text-sm text-fg truncate">{project?.name}</span>
+                  <button className="btn-ghost btn-sm px-1.5" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={16} /></button>
+                </div>
+                {navBody(true)}
+              </aside>
+            </div>
+          )}
+
+          <main className="flex-1 min-w-0 overflow-auto bg-canvas">
             {project ? children : <Loading label="Loading project" />}
           </main>
         </div>

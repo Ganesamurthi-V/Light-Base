@@ -51,21 +51,21 @@ export default function DocsPage() {
   return (
     <>
       <PageHeader index="09. Reference" title="API Docs" description="Generated from your schema. Examples use the anon key; requests run as anon or, with a user’s access token, as authenticated, so your policies apply."
-        actions={<div className="flex border-2 border-black">
+        actions={<div className="flex rounded-md border border-line-strong bg-surface-2 overflow-hidden">
           {(['js', 'curl'] as Lang[]).map(l => (
-            <button key={l} onClick={() => setLang(l)} className={clsx('px-4 h-9 text-xs font-bold uppercase tracking-label', lang === l ? 'bg-black text-white' : 'bg-white hover:bg-swiss-muted')}>{l === 'js' ? 'JavaScript' : 'cURL'}</button>
+            <button key={l} onClick={() => setLang(l)} className={clsx('px-4 h-9 text-xs font-medium  ', lang === l ? 'bg-surface-3 text-fg' : 'bg-surface hover:bg-surface-2')}>{l === 'js' ? 'JavaScript' : 'cURL'}</button>
           ))}
         </div>} />
       <div className="flex flex-col md:flex-row min-h-0">
-        <nav className="md:w-56 shrink-0 border-b-2 md:border-b-0 md:border-r-2 border-black py-3 md:min-h-[60vh]" aria-label="Docs sections">
+        <nav className="md:w-56 shrink-0 border-b md:border-b-0 md:border-r border-line py-3 md:min-h-[60vh]" aria-label="Docs sections">
           {!tables && !error && <Loading />}
           {nav.map((n, i) => (
             <div key={n.id}>
               {'group' in n && n.group && (i === 0 || (nav[i - 1] as { group?: string }).group !== n.group) && (
-                <p className="px-5 pt-4 pb-1 text-[10px] font-bold uppercase tracking-label text-swiss-dim">{n.group}</p>
+                <p className="px-5 pt-4 pb-1 text-xs font-medium text-dim">{n.group}</p>
               )}
               <button onClick={() => setSection(n.id)}
-                className={clsx('w-full text-left px-5 py-1.5 text-sm', 'group' in n ? 'font-mono text-xs' : 'font-bold', section === n.id ? 'bg-black text-white' : 'hover:text-swiss-accent')}>
+                className={clsx('w-full text-left px-5 py-1.5 text-sm', 'group' in n ? 'font-mono text-xs' : 'font-medium', section === n.id ? 'bg-surface-3 text-fg' : 'hover:text-fg')}>
                 {n.label}
               </button>
             </div>
@@ -177,8 +177,8 @@ lb.removeChannel(channel)`} />
 function Doc({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="text-xl font-black uppercase tracking-tight">{title}</h2>
-      <p className="text-sm text-swiss-dim mt-1 max-w-2xl">{children}</p>
+      <h2 className="text-xl font-medium">{title}</h2>
+      <p className="text-sm text-dim mt-1 max-w-2xl">{children}</p>
     </div>
   )
 }
@@ -192,25 +192,25 @@ function TableDocs({ table, base, lang, H }: { table: Table; base: string; lang:
     <>
       <div>
         <p className="eyebrow mb-1">Table</p>
-        <h2 className="text-3xl font-black tracking-tighter font-mono">{table.name}</h2>
-        {table.comment && <p className="text-sm text-swiss-dim mt-1">{table.comment}</p>}
-        {!table.rls_enabled && <p className="mt-2 text-xs font-bold text-swiss-accent-dark uppercase tracking-label">RLS is disabled: the anon key has full access</p>}
+        <h2 className="text-3xl font-medium font-mono">{table.name}</h2>
+        {table.comment && <p className="text-sm text-dim mt-1">{table.comment}</p>}
+        {!table.rls_enabled && <p className="mt-2 text-xs font-medium text-danger">RLS is disabled: the anon key has full access</p>}
       </div>
-      <div className="border-2 border-black overflow-x-auto">
+      <div className="border border-line overflow-x-auto">
         <table className="data-table">
           <thead><tr><th>Column</th><th>Type</th><th>Required</th><th>Default</th></tr></thead>
           <tbody>{table.columns.map(c => (
             <tr key={c.name}>
-              <td className="font-mono text-xs font-bold">{c.name}{c.is_primary_key && <span className="text-swiss-accent ml-1">●</span>}</td>
+              <td className="font-mono text-xs font-medium">{c.name}{c.is_primary_key && <span className="text-brand ml-1">●</span>}</td>
               <td className="font-mono text-xs">{c.type}</td>
               <td className="text-xs">{!c.nullable && !c.default_value && !c.is_identity ? 'yes' : 'no'}</td>
-              <td className="font-mono text-xs text-swiss-dim">{c.is_identity ? 'identity' : c.default_value ?? '—'}</td>
+              <td className="font-mono text-xs text-dim">{c.is_identity ? 'identity' : c.default_value ?? '—'}</td>
             </tr>
           ))}</tbody>
         </table>
       </div>
 
-      <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">A.</span>Read rows</h3>
+      <h3 className="text-sm font-medium tracking-[0.06em]">Read rows</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
         ? `const { data, error, count } = await lb
   .from('${table.name}')
@@ -220,20 +220,20 @@ function TableDocs({ table, base, lang, H }: { table: Table; base: string; lang:
   .range(0, 9)`
         : `curl '${url}?select=*&${pk}=eq.1&order=${pk}.desc&limit=10' ${H}`} />
 
-      <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">B.</span>Insert</h3>
+      <h3 className="text-sm font-medium tracking-[0.06em]">Insert</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
         ? `const { data, error } = await lb.from('${table.name}').insert(${body}).select().single()`
         : `curl -X POST '${url}' ${H} \\
   -H "Content-Type: application/json" -H "Prefer: return=representation" \\
   -d '${body}'`} />
 
-      <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">C.</span>Update</h3>
+      <h3 className="text-sm font-medium tracking-[0.06em]">Update</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
         ? `const { data, error } = await lb.from('${table.name}').update(${body}).eq('${pk}', 1).select()`
         : `curl -X PATCH '${url}?${pk}=eq.1' ${H} \\
   -H "Content-Type: application/json" -d '${body}'`} />
 
-      <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">D.</span>Delete</h3>
+      <h3 className="text-sm font-medium tracking-[0.06em]">Delete</h3>
       <CodeBlock label={js ? 'javascript' : 'shell'} code={js
         ? `const { error } = await lb.from('${table.name}').delete().eq('${pk}', 1)`
         : `curl -X DELETE '${url}?${pk}=eq.1' ${H}`} />

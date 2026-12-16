@@ -46,7 +46,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader index="11. Configuration" title="Settings" />
+      <PageHeader index="11. Configuration" title="Project Settings" />
       <div className="p-6 md:p-8 space-y-8 max-w-4xl">
         <Section index="A." title="General">
           <form onSubmit={saveName} className="space-y-4">
@@ -81,13 +81,13 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        <section className="border-4 border-swiss-accent">
-          <div className="px-5 py-4 border-b-2 border-swiss-accent swiss-diagonal">
-            <h2 className="text-sm font-black uppercase tracking-[0.06em] text-swiss-accent-dark">C. Danger zone</h2>
+        <section className="rounded-md border border-danger/40 overflow-hidden">
+          <div className="px-5 py-4 border-b border-danger/30 bg-danger/5">
+            <h2 className="text-sm text-danger">Danger zone</h2>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
-              <p className="font-bold">Delete this project</p>
+              <p className="font-medium">Delete this project</p>
               <p className="hint">Drops the schema, database roles, auth users, storage files and API keys.</p>
             </div>
             <button className="btn-danger" onClick={remove}><Trash2 size={14} /> Delete project</button>

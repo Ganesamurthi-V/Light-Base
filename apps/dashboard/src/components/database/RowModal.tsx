@@ -87,14 +87,14 @@ export function RowModal({ projectId, table, columns, row, open, onClose, onSave
         <button className="btn-secondary" onClick={onClose}>Cancel</button>
         <button className="btn-primary" form="row-form" disabled={busy}>{busy ? 'Saving…' : row ? 'Save' : 'Insert'}</button>
       </>}>
-      <form id="row-form" onSubmit={submit} className="divide-y-2 divide-swiss-muted">
+      <form id="row-form" onSubmit={submit} className="divide-y divide-line">
         {columns.map(c => {
           const cell = cells[c.name] ?? { value: '', mode: 'value' }
           return (
             <div key={c.name} className="grid md:grid-cols-[180px_1fr] gap-2 md:gap-4 py-3">
               <div>
-                <p className="font-mono text-sm font-bold">{c.name}{c.is_primary_key && <span className="ml-1 text-swiss-accent">●</span>}</p>
-                <p className="text-[11px] font-mono text-swiss-dim">{c.udt_name}{c.nullable ? '' : ' · required'}</p>
+                <p className="font-mono text-sm font-medium">{c.name}{c.is_primary_key && <span className="ml-1 text-brand">●</span>}</p>
+                <p className="text-xs font-mono text-dim">{c.udt_name}{c.nullable ? '' : ' · required'}</p>
               </div>
               <div className="space-y-1.5">
                 {c.udt_name === 'bool' ? (
@@ -108,14 +108,14 @@ export function RowModal({ projectId, table, columns, row, open, onClose, onSave
                   <input className="input font-mono" value={cell.mode === 'value' ? cell.value : ''}
                     onChange={e => type(c, e.target.value)} placeholder={cell.mode === 'value' ? '' : cell.mode.toUpperCase()} />
                 )}
-                <div className="flex gap-4 text-[11px] font-bold uppercase tracking-label text-swiss-dim">
+                <div className="flex gap-4 text-xs font-medium text-dim">
                   {c.nullable && (
                     <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox h-3.5 w-3.5" checked={cell.mode === 'null'}
                       onChange={e => set(c.name, { mode: e.target.checked ? 'null' : 'value', value: '' })} /> Null</label>
                   )}
                   {!row && (c.default_value || c.is_identity) && (
                     <label className="flex items-center gap-1.5"><input type="checkbox" className="checkbox h-3.5 w-3.5" checked={cell.mode === 'default'}
-                      onChange={e => set(c.name, { mode: e.target.checked ? 'default' : 'value', value: '' })} /> Default <span className="normal-case tracking-normal font-mono font-normal">{c.is_identity ? 'identity' : c.default_value}</span></label>
+                      onChange={e => set(c.name, { mode: e.target.checked ? 'default' : 'value', value: '' })} /> Default <span className="font-mono font-normal">{c.is_identity ? 'identity' : c.default_value}</span></label>
                   )}
                 </div>
               </div>

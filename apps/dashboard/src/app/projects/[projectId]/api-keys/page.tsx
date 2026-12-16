@@ -49,7 +49,7 @@ export default function ApiKeysPage() {
             <div>
               <div className="flex items-center gap-2 mb-1"><p className="label !mb-0">service_role</p><span className="badge-red">secret</span></div>
               <CopyField value={project.service_role_key} secret />
-              <p className="hint mt-1 flex items-center gap-1"><AlertTriangle size={12} className="text-swiss-accent" /> Bypasses RLS and can manage users. Only use it on a server; never ship it to a client.</p>
+              <p className="hint mt-1 flex items-center gap-1"><AlertTriangle size={12} className="text-warn" /> Bypasses RLS and can manage users. Only use it on a server; never ship it to a client.</p>
             </div>
           </div>
         </Section>
@@ -58,13 +58,13 @@ export default function ApiKeysPage() {
           actions={<button className="btn-primary btn-sm" onClick={() => setCreating(true)}><Plus size={13} /> New key</button>}>
           <ErrorBox error={error} />
           {!keys ? <Loading /> : keys.length === 0 ? <p className="hint">No custom keys.</p> : (
-            <div className="border-2 border-black overflow-x-auto -m-px">
+            <div className="border border-line overflow-x-auto -m-px">
               <table className="data-table">
                 <thead><tr><th>Name</th><th>Key</th><th>Role</th><th>Last used</th><th>Created</th><th /></tr></thead>
                 <tbody>
                   {keys.map(k => (
                     <tr key={k.id}>
-                      <td className="font-bold text-sm">{k.name}</td>
+                      <td className="font-medium text-sm">{k.name}</td>
                       <td className="font-mono text-xs">{k.key_prefix}…</td>
                       <td>{k.role === 'service_role' ? <span className="badge-red">service_role</span> : <span className="badge-green">anon</span>}</td>
                       <td className="text-xs">{timeAgo(k.last_used_at)}</td>
@@ -100,14 +100,14 @@ function CreateKeyModal({ open, projectId, onClose, onCreated }: { open: boolean
     try { const r = await adminApi(projectId).createApiKey(name, role); onClose(); onCreated(r.key) } catch (err) { toast.error(err) } finally { setBusy(false) }
   }
   return (
-    <Modal open={open} onClose={onClose} size="sm" eyebrow="API keys" title="New key"
+    <Modal open={open} onClose={onClose} size="sm" title="New key"
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" form="key-form" disabled={busy || !name}>Create</button></>}>
       <form id="key-form" onSubmit={submit} className="space-y-4">
         <Field label="Name"><input className="input" required value={name} onChange={e => setName(e.target.value)} placeholder="mobile-app" /></Field>
         <Field label="Role">
-          <div className="grid grid-cols-2 border-2 border-black">
+          <div className="grid grid-cols-2 rounded-md border border-line-strong bg-surface-2 overflow-hidden">
             {(['anon', 'service_role'] as const).map(r => (
-              <button type="button" key={r} onClick={() => setRole(r)} className={`h-10 font-mono text-xs border-r-2 last:border-r-0 border-black ${role === r ? 'bg-black text-white' : 'hover:bg-swiss-muted'}`}>{r}</button>
+              <button type="button" key={r} onClick={() => setRole(r)} className={`h-10 font-mono text-xs border-r last:border-r-0 border-line ${role === r ? 'bg-surface-3 text-fg' : 'hover:bg-surface-2'}`}>{r}</button>
             ))}
           </div>
         </Field>
