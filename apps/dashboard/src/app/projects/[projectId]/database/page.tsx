@@ -51,15 +51,14 @@ function TableEditor() {
 
   return (
     <div className="flex flex-col md:flex-row h-full min-h-0">
-      <aside className="md:w-64 shrink-0 border-b-4 md:border-b-0 md:border-r-4 border-black flex flex-col md:h-full bg-white">
-        <div className="p-4 border-b-2 border-black swiss-dots">
-          <p className="eyebrow mb-1">02. Table editor</p>
-          <h1 className="text-2xl font-black uppercase tracking-tighter">Tables</h1>
-          <button className="btn-primary w-full mt-4" onClick={() => setCreating(true)}><Plus size={14} /> New table</button>
+      <aside className="md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-line flex flex-col md:h-full bg-surface">
+        <div className="p-4 border-b border-line">
+          <h1 className="text-base text-fg">Table Editor</h1>
+          <button className="btn-secondary w-full mt-3" onClick={() => setCreating(true)}><Plus size={14} /> New table</button>
         </div>
-        <div className="p-3 border-b-2 border-black">
+        <div className="p-3 border-b border-line">
           <div className="relative">
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-swiss-dim" />
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-dim" />
             <input className="input h-8 pl-8" placeholder="Search tables" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search tables" />
           </div>
         </div>
@@ -68,12 +67,12 @@ function TableEditor() {
           {filtered.map(t => (
             <li key={t.name}>
               <button onClick={() => select(t.name)}
-                className={clsx('w-full flex items-center justify-between gap-2 px-4 h-10 text-left text-sm font-mono border-b border-swiss-soft transition-colors duration-150',
-                  t.name === selected ? 'bg-black text-white' : 'hover:bg-swiss-muted')}>
+                className={clsx('w-full flex items-center justify-between gap-2 px-4 h-10 text-left text-sm font-mono border-b border-line transition-colors duration-150',
+                  t.name === selected ? 'bg-surface-3 text-fg' : 'hover:bg-surface-2')}>
                 <span className="flex items-center gap-2 min-w-0"><Table2 size={13} className="shrink-0" /><span className="truncate">{t.name}</span></span>
                 <span className="flex items-center gap-1 shrink-0">
-                  {!t.rls_enabled && !t.kind && <span title="RLS disabled" className="h-2 w-2 bg-swiss-accent" />}
-                  <span className={clsx('text-[10px]', t.name === selected ? 'text-white/60' : 'text-swiss-dim')}>{formatNumber(t.row_count)}</span>
+                  {!t.rls_enabled && !t.kind && <span title="RLS disabled" className="h-1.5 w-1.5 rounded-full bg-warn" />}
+                  <span className={clsx('text-xs', t.name === selected ? 'text-fg-light' : 'text-dim')}>{formatNumber(t.row_count)}</span>
                 </span>
               </button>
             </li>
@@ -131,10 +130,10 @@ function TableView({ projectId, table, tables, onChanged, onDropped, onRenamed }
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 border-b-2 border-black">
+      <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 border-b border-line">
         <div className="min-w-0 pb-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-2xl md:text-3xl font-black tracking-tighter font-mono truncate">{table.name}</h2>
+            <h2 className="text-lg text-fg truncate">{table.name}</h2>
             {isView && <span className="badge-gray">{table.kind?.replace('_', ' ')}</span>}
             {!isView && (table.rls_enabled ? <span className="badge-green">RLS on</span> : <span className="badge-red">RLS off</span>)}
             {table.realtime_enabled && <span className="badge-solid">Realtime</span>}
@@ -149,13 +148,13 @@ function TableView({ projectId, table, tables, onChanged, onDropped, onRenamed }
           {!isView && (
             <div className="flex gap-1 pb-2">
               <button className="btn-ghost btn-sm" onClick={rename}>Rename</button>
-              <button className="btn-ghost btn-sm text-swiss-accent-dark" onClick={drop}><Trash2 size={13} /> Drop</button>
+              <button className="btn-ghost btn-sm text-danger" onClick={drop}><Trash2 size={13} /> Drop</button>
             </div>
           )}
         </div>
       </div>
       {!isView && !table.rls_enabled && (
-        <div className="px-5 py-2 bg-swiss-accent text-white text-xs font-bold uppercase tracking-label">
+        <div className="px-5 py-2 bg-warn-bg text-warn text-xs border-b border-warn/30">
           Row level security is off: anyone with the anon key can read and write every row in this table.
         </div>
       )}
@@ -251,7 +250,7 @@ function DataGrid({ projectId, table, onChanged }: { projectId: string; table: T
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b-2 border-black bg-swiss-muted">
+      <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-line bg-surface-2">
         {editable && <button className="btn-primary btn-sm" onClick={() => setEditing(null)}><Plus size={13} /> Insert row</button>}
         <button className={clsx('btn-sm', filters.length ? 'btn-primary' : 'btn-secondary')}
           onClick={() => { setDraftFilters(filters.length ? filters : [{ column: columns[0]?.name ?? '', op: 'eq', value: '' }]); setShowFilters(v => !v) }}>
@@ -272,10 +271,10 @@ function DataGrid({ projectId, table, onChanged }: { projectId: string; table: T
       </div>
 
       {showFilters && (
-        <div className="px-5 py-3 border-b-2 border-black space-y-2 bg-white">
+        <div className="px-5 py-3 border-b border-line space-y-2 bg-surface">
           {draftFilters.map((f, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <span className="w-12 text-[10px] font-bold uppercase tracking-label text-swiss-dim">{i === 0 ? 'Where' : 'And'}</span>
+              <span className="w-12 text-xs font-medium text-dim">{i === 0 ? 'Where' : 'And'}</span>
               <select className="input h-8 w-44 font-mono" value={f.column} onChange={e => setDraftFilters(fs => fs.map((x, j) => (j === i ? { ...x, column: e.target.value } : x)))}>
                 {columns.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
               </select>
@@ -308,10 +307,10 @@ function DataGrid({ projectId, table, onChanged }: { projectId: string; table: T
                 )}
                 {columns.map(c => (
                   <th key={c.name} className="whitespace-nowrap">
-                    <button className="flex items-center gap-1.5 hover:text-swiss-accent" onClick={() => sortBy(c.name)}>
-                      {c.is_primary_key && <KeyRound size={11} className="text-swiss-accent" />}
-                      <span className="normal-case tracking-normal font-mono text-xs">{c.name}</span>
-                      <span className="font-mono font-normal normal-case tracking-normal text-[10px] text-swiss-dim">{c.udt_name}</span>
+                    <button className="flex items-center gap-1.5 hover:text-fg" onClick={() => sortBy(c.name)}>
+                      {c.is_primary_key && <KeyRound size={11} className="text-brand" />}
+                      <span className="font-mono text-xs">{c.name}</span>
+                      <span className="font-mono font-normal text-xs text-dim">{c.udt_name}</span>
                       {order?.column === c.name && (order.asc ? <ArrowUp size={11} /> : <ArrowDown size={11} />)}
                     </button>
                   </th>
@@ -324,7 +323,7 @@ function DataGrid({ projectId, table, onChanged }: { projectId: string; table: T
                 <tr><td colSpan={columns.length + 2} className="!py-10 text-center hint">No rows{filters.length ? ' match these filters' : ''}.</td></tr>
               )}
               {rows.map((r, i) => (
-                <tr key={i} className={clsx(selected.has(i) && '!bg-swiss-muted')}>
+                <tr key={i} className={clsx(selected.has(i) && '!bg-surface-2')}>
                   {editable && (
                     <td><input type="checkbox" className="checkbox" aria-label="Select row" checked={selected.has(i)}
                       onChange={() => setSelected(s => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n })} /></td>
@@ -333,7 +332,7 @@ function DataGrid({ projectId, table, onChanged }: { projectId: string; table: T
                     const v = r[c.name]
                     const text = cellText(v)
                     return (
-                      <td key={c.name} className={clsx('font-mono text-xs max-w-[320px] truncate cursor-default', v === null && 'text-swiss-dim italic')}
+                      <td key={c.name} className={clsx('font-mono text-xs max-w-[320px] truncate cursor-default', v === null && 'text-dim italic')}
                         title={text.length > 40 ? 'Double-click to expand' : text}
                         onDoubleClick={() => setExpanded({ col: c.name, value: v })}>
                         {text.length > 120 ? text.slice(0, 120) + '…' : text}
@@ -354,10 +353,10 @@ function DataGrid({ projectId, table, onChanged }: { projectId: string; table: T
         open={editing !== undefined} onClose={() => setEditing(undefined)} onSaved={refresh} />
 
       {expanded && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onMouseDown={() => setExpanded(null)}>
-          <div className="w-full max-w-2xl bg-white border-4 border-black" onMouseDown={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b-2 border-black">
-              <span className="font-mono font-bold">{expanded.col}</span>
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onMouseDown={() => setExpanded(null)}>
+          <div className="w-full max-w-2xl bg-surface border border-line-strong rounded-lg overflow-hidden shadow-2xl shadow-black/50" onMouseDown={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-3 border-b border-line">
+              <span className="font-mono font-medium">{expanded.col}</span>
               <button className="btn-icon btn-ghost" onClick={() => setExpanded(null)} aria-label="Close"><X size={14} /></button>
             </div>
             <pre className="p-5 max-h-[60vh] overflow-auto text-xs font-mono whitespace-pre-wrap break-all">
@@ -399,11 +398,11 @@ function Structure({ projectId, table, tables, onChanged }: { projectId: string;
   return (
     <div className="flex-1 overflow-auto p-5 space-y-6">
       {!isView && (
-        <div className="grid md:grid-cols-2 border-2 border-black">
-          <div className="flex items-start gap-4 p-4 border-b-2 md:border-b-0 md:border-r-2 border-black">
+        <div className="grid md:grid-cols-2 border border-line">
+          <div className="flex items-start gap-4 p-4 border-b md:border-b-0 md:border-r border-line">
             <ShieldCheck size={18} className="mt-0.5" />
             <div className="flex-1">
-              <p className="text-xs font-black uppercase tracking-label">Row level security</p>
+              <p className="text-xs font-medium">Row level security</p>
               <p className="hint mt-1">{detail.policies.length} polic{detail.policies.length === 1 ? 'y' : 'ies'} on this table.</p>
             </div>
             <Toggle checked={table.rls_enabled} onChange={v => toggle({ rls_enabled: v })} label="Row level security" />
@@ -411,7 +410,7 @@ function Structure({ projectId, table, tables, onChanged }: { projectId: string;
           <div className="flex items-start gap-4 p-4">
             <Radio size={18} className="mt-0.5" />
             <div className="flex-1">
-              <p className="text-xs font-black uppercase tracking-label">Realtime</p>
+              <p className="text-xs font-medium">Realtime</p>
               <p className="hint mt-1">Stream changes to subscribed clients (RLS applies).</p>
             </div>
             <Toggle checked={table.realtime_enabled} onChange={v => toggle({ realtime_enabled: v })} label="Realtime" />
@@ -421,18 +420,18 @@ function Structure({ projectId, table, tables, onChanged }: { projectId: string;
 
       <div>
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-black uppercase tracking-[0.06em]"><span className="text-swiss-accent mr-2">A.</span>Columns</h3>
+          <h3 className="text-sm font-medium tracking-[0.06em]">Columns</h3>
           {!isView && <button className="btn-primary btn-sm" onClick={() => setEditing(null)}><Plus size={13} /> Add column</button>}
         </div>
-        <div className="border-2 border-black overflow-x-auto">
+        <div className="border border-line overflow-x-auto">
           <table className="data-table">
             <thead><tr><th>Name</th><th>Type</th><th>Default</th><th>Constraints</th><th /></tr></thead>
             <tbody>
               {detail.columns.map(c => (
                 <tr key={c.name}>
-                  <td className="font-mono text-xs font-bold">{c.name}</td>
+                  <td className="font-mono text-xs font-medium">{c.name}</td>
                   <td className="font-mono text-xs">{c.type}</td>
-                  <td className="font-mono text-xs text-swiss-dim max-w-[240px] truncate">{c.is_identity ? 'identity' : c.default_value ?? '—'}</td>
+                  <td className="font-mono text-xs text-dim max-w-[240px] truncate">{c.is_identity ? 'identity' : c.default_value ?? '—'}</td>
                   <td className="space-x-1 whitespace-nowrap">
                     {c.is_primary_key && <span className="badge-solid">PK</span>}
                     {c.is_unique && !c.is_primary_key && <span className="badge-gray">unique</span>}
@@ -453,21 +452,21 @@ function Structure({ projectId, table, tables, onChanged }: { projectId: string;
 
       <div className="grid lg:grid-cols-2 gap-6">
         <div>
-          <h3 className="text-sm font-black uppercase tracking-[0.06em] mb-2"><span className="text-swiss-accent mr-2">B.</span>Indexes</h3>
-          <ul className="border-2 border-black divide-y divide-swiss-soft">
+          <h3 className="text-sm font-medium tracking-[0.06em] mb-2">Indexes</h3>
+          <ul className="border border-line divide-y divide-line">
             {detail.indexes.length === 0 && <li className="p-3 hint">No indexes.</li>}
             {detail.indexes.map(i => (
-              <li key={i.name} className="p-3"><p className="font-mono text-xs font-bold">{i.name}</p><p className="font-mono text-[11px] text-swiss-dim break-all">{i.definition}</p></li>
+              <li key={i.name} className="p-3"><p className="font-mono text-xs font-medium">{i.name}</p><p className="font-mono text-xs text-dim break-all">{i.definition}</p></li>
             ))}
           </ul>
         </div>
         <div>
-          <h3 className="text-sm font-black uppercase tracking-[0.06em] mb-2"><span className="text-swiss-accent mr-2">C.</span>Foreign keys</h3>
-          <ul className="border-2 border-black divide-y divide-swiss-soft">
+          <h3 className="text-sm font-medium tracking-[0.06em] mb-2">Foreign keys</h3>
+          <ul className="border border-line divide-y divide-line">
             {detail.foreign_keys.length === 0 && <li className="p-3 hint">No foreign keys.</li>}
             {detail.foreign_keys.map(f => (
               <li key={f.name} className="p-3 flex gap-2"><Link2 size={13} className="mt-0.5 shrink-0" />
-                <div><p className="font-mono text-xs font-bold">{f.name}</p><p className="font-mono text-[11px] text-swiss-dim break-all">{f.definition}</p></div>
+                <div><p className="font-mono text-xs font-medium">{f.name}</p><p className="font-mono text-xs text-dim break-all">{f.definition}</p></div>
               </li>
             ))}
           </ul>

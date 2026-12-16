@@ -59,7 +59,7 @@ export function CreateTableModal({ projectId, tables, open, onClose, onCreated }
   }
 
   return (
-    <Modal open={open} onClose={onClose} size="xl" eyebrow="Table editor" title="New table"
+    <Modal open={open} onClose={onClose} size="xl" title="New table"
       footer={<>
         <button className="btn-secondary" onClick={onClose}>Cancel</button>
         <button className="btn-primary" form="create-table" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create table'}</button>
@@ -72,16 +72,16 @@ export function CreateTableModal({ projectId, tables, open, onClose, onCreated }
 
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-3 text-sm"><Toggle checked={rls} onChange={setRls} label="Row level security" />
-            <span><b className="uppercase text-xs tracking-label">Row level security</b><span className="block hint">Recommended. No rows are visible to clients until you add policies.</span></span>
+            <span><b className="text-xs">Row level security</b><span className="block hint">Recommended. No rows are visible to clients until you add policies.</span></span>
           </label>
           <label className="flex items-center gap-3 text-sm"><Toggle checked={realtime} onChange={setRealtime} label="Realtime" />
-            <span><b className="uppercase text-xs tracking-label">Realtime</b><span className="block hint">Broadcast inserts, updates and deletes.</span></span>
+            <span><b className="text-xs">Realtime</b><span className="block hint">Broadcast inserts, updates and deletes.</span></span>
           </label>
         </div>
 
         <div>
           <p className="label">Columns</p>
-          <div className="border-2 border-black overflow-x-auto">
+          <div className="border border-line overflow-x-auto">
             <table className="data-table min-w-[860px]">
               <thead><tr><th>Name</th><th>Type</th><th>Default</th><th>References</th><th title="Primary key">PK</th><th>Null</th><th>Unique</th><th /></tr></thead>
               <tbody>

@@ -1,33 +1,46 @@
 /** @type {import('tailwindcss').Config} */
-// Design tokens — Swiss International Style.
-// Change the palette here; components only use the semantic names below.
+// Design tokens — dark developer-console theme.
+// Colours are CSS variables (see globals.css) so a light theme can be added later.
+// Components only use the semantic names below.
+const v = name => `rgb(var(--${name}) / <alpha-value>)`
+
 export default {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        swiss: {
-          bg: '#FFFFFF',
-          fg: '#000000',
-          muted: '#F2F2F2',
-          line: '#000000',
-          soft: '#D9D9D9',      // hairlines inside dense tables
-          dim: '#5C5C5C',       // secondary text (AA on white)
-          accent: '#FF3000',
-          'accent-dark': '#D42800', // red text on white (AA)
-          ok: '#0B7A3E',
-          warn: '#9A6700',
+        canvas: v('canvas'),          // app background
+        surface: {
+          DEFAULT: v('surface'),      // panels, cards, sidebars
+          2: v('surface-2'),          // inputs, table headers, hover
+          3: v('surface-3'),          // selected rows and items
         },
+        line: {
+          DEFAULT: v('line'),         // default borders
+          strong: v('line-strong'),   // control borders
+        },
+        fg: {
+          DEFAULT: v('fg'),           // primary text
+          light: v('fg-light'),       // secondary text
+        },
+        dim: v('dim'),                // muted text
+        brand: {
+          DEFAULT: v('brand'),        // accent text and icons
+          button: v('brand-button'),  // primary button fill
+          hover: v('brand-hover'),
+        },
+        danger: { DEFAULT: v('danger'), bg: v('danger-bg') },
+        warn: { DEFAULT: v('warn'), bg: v('warn-bg') },
       },
       fontFamily: {
-        sans: ['Inter', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'monospace'],
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['"Source Code Pro"', 'JetBrains Mono', 'ui-monospace', 'monospace'],
+      },
+      fontSize: {
+        '2xs': ['11px', '16px'],
       },
       borderRadius: {
-        none: '0', DEFAULT: '0', sm: '0', md: '0', lg: '0', xl: '0', full: '9999px',
-      },
-      letterSpacing: {
-        label: '0.14em',
+        DEFAULT: '6px',
       },
     },
   },

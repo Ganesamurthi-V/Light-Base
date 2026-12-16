@@ -15,13 +15,13 @@ export function Toaster() {
             key={t.id}
             role={t.kind === 'error' ? 'alert' : 'status'}
             className={clsx(
-              'flex items-start gap-3 border-2 px-4 py-3 text-sm bg-white',
-              t.kind === 'error' ? 'border-swiss-accent' : 'border-black',
+              'flex items-start gap-3 rounded-md border px-4 py-3 text-sm bg-surface-2 shadow-xl shadow-black/40',
+              t.kind === 'error' ? 'border-danger/50' : 'border-line-strong',
             )}
           >
-            <span className={clsx('mt-1 h-2.5 w-2.5 shrink-0', t.kind === 'error' ? 'bg-swiss-accent' : t.kind === 'success' ? 'bg-black' : 'border-2 border-black')} />
+            <span className={clsx('mt-1.5 h-2 w-2 rounded-full shrink-0', t.kind === 'error' ? 'bg-danger' : t.kind === 'success' ? 'bg-brand' : 'bg-dim')} />
             <p className="flex-1 break-words">{t.message}</p>
-            <button onClick={() => dismiss(t.id)} aria-label="Dismiss" className="hover:text-swiss-accent"><X size={14} /></button>
+            <button onClick={() => dismiss(t.id)} aria-label="Dismiss" className="text-dim hover:text-fg"><X size={14} /></button>
           </div>
         ))}
       </div>

@@ -50,24 +50,23 @@ export default function PoliciesPage() {
       <div className="p-6 md:p-8 space-y-6">
         <ErrorBox error={error} />
         {!data ? <Loading /> : data.tables.length === 0 ? (
-          <div className="border-2 border-black"><EmptyState icon={<ShieldCheck size={20} />} title="No tables">Create a table first, then add policies to control who can see and change its rows.</EmptyState></div>
-        ) : data.tables.map((t, i) => {
+          <div className="border border-line"><EmptyState icon={<ShieldCheck size={20} />} title="No tables">Create a table first, then add policies to control who can see and change its rows.</EmptyState></div>
+        ) : data.tables.map(t => {
           const policies = data.policies.filter(p => p.table_name === t.name)
           return (
             <section key={t.name} className="card">
-              <div className="flex flex-wrap items-center gap-3 px-5 py-4 border-b-2 border-black">
-                <span className="text-swiss-accent text-xs font-black">{String(i + 1).padStart(2, '0')}</span>
-                <h2 className="font-mono font-bold text-lg">{t.name}</h2>
+              <div className="flex flex-wrap items-center gap-3 px-5 py-4 border-b border-line">
+                <h2 className="font-mono font-medium text-lg">{t.name}</h2>
                 {t.rls_enabled
                   ? <span className="badge-green">RLS enabled</span>
                   : <span className="badge-red">RLS disabled</span>}
                 <div className="ml-auto flex items-center gap-3">
-                  <label className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-label">RLS <Toggle checked={t.rls_enabled} onChange={v => setRls(t.name, v)} label={`RLS on ${t.name}`} /></label>
+                  <label className="flex items-center gap-2 text-xs font-medium">RLS <Toggle checked={t.rls_enabled} onChange={v => setRls(t.name, v)} label={`RLS on ${t.name}`} /></label>
                   <button className="btn-primary btn-sm" onClick={() => setCreatingFor(t.name)}><Plus size={13} /> New policy</button>
                 </div>
               </div>
               {!t.rls_enabled && (
-                <p className="flex items-center gap-2 px-5 py-2 text-xs bg-swiss-muted border-b-2 border-black"><ShieldOff size={13} className="text-swiss-accent" /> Policies are ignored while RLS is disabled: the table is fully open to the anon key.</p>
+                <p className="flex items-center gap-2 px-5 py-2 text-xs bg-surface-2 border-b border-line"><ShieldOff size={13} className="text-warn" /> Policies are ignored while RLS is disabled: the table is fully open to the anon key.</p>
               )}
               {policies.length === 0 ? (
                 <p className="px-5 py-4 hint">{t.rls_enabled ? 'No policies: clients cannot read or write any rows (the service key bypasses RLS).' : 'No policies.'}</p>
@@ -78,7 +77,7 @@ export default function PoliciesPage() {
                     <tbody>
                       {policies.map(p => (
                         <tr key={p.name}>
-                          <td className="text-sm font-bold">{p.name}{!p.permissive && <span className="badge-amber ml-2">restrictive</span>}</td>
+                          <td className="text-sm font-medium">{p.name}{!p.permissive && <span className="badge-amber ml-2">restrictive</span>}</td>
                           <td><span className="badge-solid">{p.command}</span></td>
                           <td className="font-mono text-xs">{p.roles.join(', ')}</td>
                           <td className="font-mono text-xs max-w-[260px] truncate" title={p.using_expression ?? ''}>{p.using_expression ?? '—'}</td>
@@ -151,10 +150,10 @@ function PolicyModal({ projectId, table, onClose, onSaved }: { projectId: string
         <Field label="Policy name"><input className="input" required value={name} onChange={e => setName(e.target.value)} /></Field>
         <div className="grid md:grid-cols-2 gap-4">
           <Field label="Command">
-            <div className="flex border-2 border-black">
+            <div className="flex rounded-md border border-line-strong bg-surface-2 overflow-hidden">
               {['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALL'].map(c => (
                 <button type="button" key={c} onClick={() => setCommand(c)}
-                  className={`flex-1 h-9 text-[11px] font-bold uppercase tracking-label border-r-2 last:border-r-0 border-black ${command === c ? 'bg-black text-white' : 'hover:bg-swiss-muted'}`}>{c}</button>
+                  className={`flex-1 h-9 text-xs font-medium   border-r last:border-r-0 border-line ${command === c ? 'bg-surface-3 text-fg' : 'hover:bg-surface-2'}`}>{c}</button>
               ))}
             </div>
           </Field>

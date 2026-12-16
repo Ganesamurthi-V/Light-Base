@@ -38,22 +38,21 @@ export default function StoragePage() {
 
   return (
     <div className="flex flex-col md:flex-row h-full min-h-0">
-      <aside className="md:w-64 shrink-0 border-b-4 md:border-b-0 md:border-r-4 border-black flex flex-col">
-        <div className="p-4 border-b-2 border-black swiss-dots">
-          <p className="eyebrow mb-1">05. Storage</p>
-          <h1 className="text-2xl font-black uppercase tracking-tighter">Buckets</h1>
-          <button className="btn-primary w-full mt-4" onClick={() => setBucketModal(null)}><Plus size={14} /> New bucket</button>
+      <aside className="md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-line flex flex-col bg-surface">
+        <div className="p-4 border-b border-line">
+          <h1 className="text-base text-fg">Storage</h1>
+          <button className="btn-secondary w-full mt-3" onClick={() => setBucketModal(null)}><Plus size={14} /> New bucket</button>
         </div>
         <ul className="flex-1 overflow-y-auto max-h-48 md:max-h-none">
           {!buckets && !error && <li><Loading /></li>}
           {buckets?.map(b => (
             <li key={b.id}>
               <button onClick={() => setSelected(b.name)}
-                className={clsx('w-full flex items-center gap-2 px-4 h-11 text-left text-sm border-b border-swiss-soft transition-colors duration-150',
-                  b.name === selected ? 'bg-black text-white' : 'hover:bg-swiss-muted')}>
+                className={clsx('w-full flex items-center gap-2 px-4 h-11 text-left text-sm border-b border-line transition-colors duration-150',
+                  b.name === selected ? 'bg-surface-3 text-fg' : 'hover:bg-surface-2')}>
                 {b.public ? <Globe size={13} /> : <Lock size={13} />}
                 <span className="font-mono truncate flex-1">{b.name}</span>
-                <span className={clsx('text-[10px]', b.name === selected ? 'text-white/60' : 'text-swiss-dim')}>{b.object_count ?? 0}</span>
+                <span className={clsx('text-xs', b.name === selected ? 'text-fg-light' : 'text-dim')}>{b.object_count ?? 0}</span>
               </button>
             </li>
           ))}
@@ -169,11 +168,11 @@ function Browser({ projectId, bucket, onEdit, onChanged }: { projectId: string; 
   const crumbs = prefix.split('/').filter(Boolean)
 
   return (
-    <div className={clsx('flex flex-col h-full min-h-0 relative', dragging && 'outline outline-4 -outline-offset-4 outline-swiss-accent')}
+    <div className={clsx('flex flex-col h-full min-h-0 relative', dragging && 'outline outline-2 -outline-offset-2 outline-brand')}
       onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
       onDrop={e => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files.length) upload(e.dataTransfer.files) }}>
-      <div className="flex flex-wrap items-center gap-2 px-5 pt-5 pb-3 border-b-2 border-black">
-        <h2 className="text-2xl md:text-3xl font-black tracking-tighter font-mono mr-2">{bucket.name}</h2>
+      <div className="flex flex-wrap items-center gap-2 px-5 pt-5 pb-3 border-b border-line">
+        <h2 className="text-lg text-fg mr-2">{bucket.name}</h2>
         {bucket.public ? <span className="badge-solid">Public</span> : <span className="badge-gray">Private</span>}
         {bucket.file_size_limit && <span className="badge-gray">≤ {formatBytes(bucket.file_size_limit)}</span>}
         {bucket.allowed_mime_types?.length ? <span className="badge-gray">{bucket.allowed_mime_types.join(', ')}</span> : null}
@@ -183,18 +182,18 @@ function Browser({ projectId, bucket, onEdit, onChanged }: { projectId: string; 
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b-2 border-black bg-swiss-muted">
+      <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-line bg-surface-2">
         <nav className="flex items-center gap-1 text-sm font-mono min-w-0 flex-wrap" aria-label="Path">
-          <button className="hover:text-swiss-accent font-bold" onClick={() => setPrefix('')}>{bucket.name}</button>
+          <button className="hover:text-fg font-medium" onClick={() => setPrefix('')}>{bucket.name}</button>
           {crumbs.map((c, i) => (
             <span key={i} className="flex items-center gap-1"><ChevronRight size={12} />
-              <button className="hover:text-swiss-accent" onClick={() => setPrefix(crumbs.slice(0, i + 1).join('/') + '/')}>{c}</button>
+              <button className="hover:text-fg" onClick={() => setPrefix(crumbs.slice(0, i + 1).join('/') + '/')}>{c}</button>
             </span>
           ))}
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-swiss-dim" />
+            <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-dim" />
             <input className="input h-8 w-44 pl-7" placeholder="Search files" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search files" />
           </div>
           <button className="btn-secondary btn-sm" onClick={load} aria-label="Refresh"><RefreshCw size={13} /></button>
@@ -205,9 +204,9 @@ function Browser({ projectId, bucket, onEdit, onChanged }: { projectId: string; 
           <input ref={fileRef} type="file" multiple hidden onChange={e => { if (e.target.files?.length) upload(e.target.files); e.target.value = '' }} />
         </div>
       </div>
-      {uploading && <div className="px-5 py-1.5 bg-black text-white text-xs font-mono">Uploading {uploading}</div>}
+      {uploading && <div className="px-5 py-1.5 bg-surface-2 border-b border-line text-fg-light text-xs font-mono">Uploading {uploading}</div>}
       {picked.size > 0 && (
-        <div className="flex items-center gap-3 px-5 py-2 bg-swiss-accent text-white text-xs font-bold uppercase tracking-label">
+        <div className="flex items-center gap-3 px-5 py-2 bg-surface-2 border-b border-line text-fg text-xs">
           {picked.size} selected
           <button className="underline" onClick={() => removeObjects([...picked])}>Delete</button>
           <button className="underline ml-auto" onClick={() => setPicked(new Set())}>Clear</button>
@@ -218,9 +217,9 @@ function Browser({ projectId, bucket, onEdit, onChanged }: { projectId: string; 
         <div className="flex-1 min-w-0 overflow-auto">
           {error ? <div className="p-5"><ErrorBox error={error} /></div> : !data ? <Loading /> : (
             data.folders.length === 0 && data.objects.length === 0 ? (
-              <div className="m-5 border-2 border-dashed border-black p-10 text-center">
+              <div className="m-5 border border-dashed border-line p-10 text-center">
                 <Upload className="mx-auto mb-3" />
-                <p className="font-black uppercase tracking-tight">{search ? 'No files match' : 'Drop files here'}</p>
+                <p className="font-medium">{search ? 'No files match' : 'Drop files here'}</p>
                 <p className="hint mt-1">or use the Upload button. Files are stored under <span className="code">{prefix || '/'}</span></p>
               </div>
             ) : (
@@ -230,21 +229,21 @@ function Browser({ projectId, bucket, onEdit, onChanged }: { projectId: string; 
                   {data.folders.map(f => (
                     <tr key={`d-${f}`} className="cursor-pointer" onClick={() => setPrefix(`${prefix}${f}/`)}>
                       <td><Folder size={15} /></td>
-                      <td className="font-bold text-sm">{f}/</td><td className="hint">folder</td><td /><td />
+                      <td className="font-medium text-sm">{f}/</td><td className="hint">folder</td><td /><td />
                       <td className="text-right">
                         <button className="btn-icon btn-ghost" onClick={e => { e.stopPropagation(); removeFolder(f) }} aria-label={`Delete folder ${f}`}><Trash2 size={13} /></button>
                       </td>
                     </tr>
                   ))}
                   {data.objects.map(o => (
-                    <tr key={o.id} className={clsx('cursor-pointer', preview?.id === o.id && '!bg-swiss-muted')} onClick={() => setPreview(o)}>
+                    <tr key={o.id} className={clsx('cursor-pointer', preview?.id === o.id && '!bg-surface-2')} onClick={() => setPreview(o)}>
                       <td onClick={e => e.stopPropagation()}>
                         <input type="checkbox" className="checkbox" aria-label={`Select ${o.name}`} checked={picked.has(o.name)}
                           onChange={() => setPicked(s => { const n = new Set(s); n.has(o.name) ? n.delete(o.name) : n.add(o.name); return n })} />
                       </td>
                       <td className="text-sm"><span className="flex items-center gap-2">
                         {o.content_type.startsWith('image/') ? <FileImage size={14} /> : <FileIcon size={14} />}{baseName(o.name)}</span></td>
-                      <td className="font-mono text-xs text-swiss-dim">{o.content_type}</td>
+                      <td className="font-mono text-xs text-dim">{o.content_type}</td>
                       <td className="font-mono text-xs whitespace-nowrap">{formatBytes(o.size)}</td>
                       <td className="text-xs whitespace-nowrap">{formatDate(o.updated_at, true)}</td>
                       <td className="text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
@@ -282,12 +281,12 @@ function Preview({ projectId, bucket, object, onClose, onCopy, onDownload, onRen
   }, [projectId, bucket.name, object.name, object.size, isImage])
 
   return (
-    <aside className="hidden lg:flex w-80 shrink-0 flex-col border-l-4 border-black bg-white overflow-y-auto">
-      <div className="flex items-center justify-between px-4 h-12 border-b-2 border-black">
-        <span className="text-[10px] font-bold uppercase tracking-label">File</span>
+    <aside className="hidden lg:flex w-80 shrink-0 flex-col border-l border-line bg-surface overflow-y-auto">
+      <div className="flex items-center justify-between px-4 h-12 border-b border-line">
+        <span className="text-xs font-medium">File</span>
         <button className="btn-icon btn-ghost" onClick={onClose} aria-label="Close preview"><X size={14} /></button>
       </div>
-      <div className="aspect-square border-b-2 border-black swiss-grid-pattern flex items-center justify-center overflow-hidden">
+      <div className="aspect-square border-b border-line flex items-center justify-center overflow-hidden">
         {isImage && url
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={url} alt={object.name} className="max-h-full max-w-full object-contain" />
@@ -302,7 +301,7 @@ function Preview({ projectId, bucket, object, onClose, onCopy, onDownload, onRen
         <div><dt className="label">Owner</dt><dd className="font-mono break-all">{object.owner_id ?? '— (service)'}</dd></div>
         <div><dt className="label">Updated</dt><dd>{formatDate(object.updated_at, true)}</dd></div>
       </dl>
-      <div className="grid grid-cols-2 gap-2 p-4 border-t-2 border-black mt-auto">
+      <div className="grid grid-cols-2 gap-2 p-4 border-t border-line mt-auto">
         <button className="btn-secondary btn-sm" onClick={onCopy}><Link2 size={13} /> {bucket.public ? 'URL' : 'Sign URL'}</button>
         <button className="btn-secondary btn-sm" onClick={onDownload}><Download size={13} /> Download</button>
         <button className="btn-secondary btn-sm" onClick={onRename}><PencilLine size={13} /> Move</button>
@@ -353,7 +352,7 @@ function BucketModal({ projectId, bucket, open, onClose, onSaved }: {
   }
 
   return (
-    <Modal open={open} onClose={onClose} eyebrow="Storage" title={bucket ? `Bucket settings` : 'New bucket'}
+    <Modal open={open} onClose={onClose} title={bucket ? `Bucket settings` : 'New bucket'}
       footer={<>
         {bucket && <button className="btn-danger mr-auto" onClick={remove}><Trash2 size={14} /> Delete</button>}
         <button className="btn-secondary" onClick={onClose}>Cancel</button>
@@ -363,8 +362,8 @@ function BucketModal({ projectId, bucket, open, onClose, onSaved }: {
         <Field label="Name" hint="Lowercase letters, numbers, dots, dashes and underscores. Cannot be changed later.">
           <input className="input font-mono" value={name} disabled={!!bucket} required pattern="[a-z0-9][a-z0-9._\-]*" onChange={e => setName(e.target.value)} placeholder="avatars" />
         </Field>
-        <div className="flex items-start justify-between gap-4 border-2 border-black p-3">
-          <div><p className="text-sm font-bold">Public bucket</p><p className="hint">Anyone with a file’s URL can download it. Listing and uploads still follow access rules.</p></div>
+        <div className="flex items-start justify-between gap-4 border border-line p-3">
+          <div><p className="text-sm font-medium">Public bucket</p><p className="hint">Anyone with a file’s URL can download it. Listing and uploads still follow access rules.</p></div>
           <Toggle checked={isPublic} onChange={setPublic} label="Public bucket" />
         </div>
         <div className="grid grid-cols-2 gap-4">

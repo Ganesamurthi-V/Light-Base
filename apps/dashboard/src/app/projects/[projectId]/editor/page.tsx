@@ -152,12 +152,11 @@ export default function SqlEditorPage() {
   return (
     <div className="flex flex-col lg:flex-row h-full min-h-0">
       {/* Left: snippets / templates / history */}
-      <aside className="lg:w-64 shrink-0 border-b-4 lg:border-b-0 lg:border-r-4 border-black flex flex-col max-h-64 lg:max-h-none">
-        <div className="p-4 border-b-2 border-black swiss-dots">
-          <p className="eyebrow mb-1">03. SQL editor</p>
-          <h1 className="text-2xl font-black uppercase tracking-tighter">Queries</h1>
+      <aside className="lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-line flex flex-col max-h-64 lg:max-h-none bg-surface">
+        <div className="p-4 border-b border-line">
+          <h1 className="text-base text-fg">SQL Editor</h1>
         </div>
-        <div className="flex border-b-2 border-black">
+        <div className="flex border-b border-line">
           <button className={clsx('flex-1', panel === 'snippets' ? 'tab-active' : 'tab')} onClick={() => setPanel('snippets')}>Saved</button>
           <button className={clsx('flex-1', panel === 'history' ? 'tab-active' : 'tab')} onClick={() => setPanel('history')}>History</button>
         </div>
@@ -166,7 +165,7 @@ export default function SqlEditorPage() {
             <>
               <ul>
                 {snippets.map(s => (
-                  <li key={s.id} className={clsx('group flex items-center border-b border-swiss-soft', s.id === current?.id ? 'bg-black text-white' : 'hover:bg-swiss-muted')}>
+                  <li key={s.id} className={clsx('group flex items-center border-b border-line', s.id === current?.id ? 'bg-surface-3 text-fg' : 'hover:bg-surface-2')}>
                     <button className="flex-1 flex items-center gap-2 px-4 h-9 text-left text-sm min-w-0" onClick={() => setActive(s.id)}>
                       <FileCode2 size={13} className="shrink-0" /><span className="truncate">{s.name}</span>
                     </button>
@@ -175,10 +174,10 @@ export default function SqlEditorPage() {
                 ))}
               </ul>
               <button className="btn-ghost btn-sm m-3" onClick={() => addSnippet()}><Plus size={13} /> New query</button>
-              <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-label text-swiss-dim border-t-2 border-black">Templates</p>
+              <p className="px-4 pt-3 pb-1 text-xs font-medium text-dim border-t border-line">Templates</p>
               <ul className="pb-3">
                 {TEMPLATES.map(t => (
-                  <li key={t.name}><button className="w-full text-left px-4 py-1.5 text-xs hover:text-swiss-accent" onClick={() => addSnippet(t.name, t.sql)}>+ {t.name}</button></li>
+                  <li key={t.name}><button className="w-full text-left px-4 py-1.5 text-xs hover:text-fg" onClick={() => addSnippet(t.name, t.sql)}>+ {t.name}</button></li>
                 ))}
               </ul>
             </>
@@ -186,12 +185,12 @@ export default function SqlEditorPage() {
             <ul>
               {history.length === 0 && <li className="p-4 hint">Queries you run appear here.</li>}
               {history.map((h, i) => (
-                <li key={i} className="border-b border-swiss-soft">
-                  <button className="w-full text-left px-4 py-2 hover:bg-swiss-muted" onClick={() => update({ sql: h.sql })}>
-                    <span className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-label">
-                      <span className={clsx('h-2 w-2', h.ok ? 'bg-swiss-ok' : 'bg-swiss-accent')} />{timeAgo(h.at)}{h.ms !== undefined && ` · ${h.ms}ms`}
+                <li key={i} className="border-b border-line">
+                  <button className="w-full text-left px-4 py-2 hover:bg-surface-2" onClick={() => update({ sql: h.sql })}>
+                    <span className="flex items-center gap-2 text-xs font-medium">
+                      <span className={clsx('h-1.5 w-1.5 rounded-full', h.ok ? 'bg-brand' : 'bg-danger')} />{timeAgo(h.at)}{h.ms !== undefined && ` · ${h.ms}ms`}
                     </span>
-                    <span className="block font-mono text-[11px] truncate mt-0.5">{h.sql.replace(/\s+/g, ' ')}</span>
+                    <span className="block font-mono text-xs truncate mt-0.5">{h.sql.replace(/\s+/g, ' ')}</span>
                   </button>
                 </li>
               ))}
@@ -203,17 +202,36 @@ export default function SqlEditorPage() {
 
       {/* Right: editor + results */}
       <section className="flex-1 min-w-0 min-h-0 flex flex-col">
-        <div className="flex items-center gap-2 px-4 h-14 border-b-2 border-black">
-          <input className="input h-8 max-w-xs font-bold" value={current?.name ?? ''} onChange={e => update({ name: e.target.value })} aria-label="Query name" />
+        <div className="flex items-center gap-2 px-4 h-14 border-b border-line">
+          <input className="input h-8 max-w-xs font-medium" value={current?.name ?? ''} onChange={e => update({ name: e.target.value })} aria-label="Query name" />
           <span className="hint hidden md:inline ml-2">Runs as the project owner. Ctrl/⌘ + Enter to run; select text to run part of it.</span>
           <button className="btn-primary ml-auto" onClick={run} disabled={running}>{running ? <Spinner size={14} /> : <Play size={14} />} Run</button>
         </div>
-        <div className="h-[40%] min-h-[180px] border-b-4 border-black">
+        <div className="h-[40%] min-h-[180px] border-b border-line">
           {current && (
             <Monaco
               key={current.id}
               language="sql"
-              theme="vs"
+              theme="lightbase-dark"
+              beforeMount={monaco => {
+                // Match the dashboard palette (canvas background, green keywords)
+                monaco.editor.defineTheme('lightbase-dark', {
+                  base: 'vs-dark', inherit: true,
+                  rules: [
+                    { token: 'keyword', foreground: '3ECF8E' },
+                    { token: 'string', foreground: 'FFCDA1' },
+                    { token: 'number', foreground: 'A0C4FF' },
+                    { token: 'comment', foreground: '707070', fontStyle: 'italic' },
+                  ],
+                  colors: {
+                    'editor.background': '#121212',
+                    'editorGutter.background': '#121212',
+                    'editor.lineHighlightBackground': '#1f1f1f',
+                    'editorLineNumber.foreground': '#4d4d4d',
+                    'editorLineNumber.activeForeground': '#b4b4b4',
+                  },
+                })
+              }}
               value={current.sql}
               onChange={v => update({ sql: v ?? '' })}
               onMount={(editor, monaco) => {
@@ -221,7 +239,7 @@ export default function SqlEditorPage() {
                 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current())
               }}
               options={{
-                minimap: { enabled: false }, fontSize: 13, fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                minimap: { enabled: false }, fontSize: 13, fontFamily: '"Source Code Pro", JetBrains Mono, ui-monospace, monospace',
                 scrollBeyondLastLine: false, renderLineHighlight: 'line', padding: { top: 12 }, tabSize: 2, automaticLayout: true,
               }}
             />
@@ -229,10 +247,10 @@ export default function SqlEditorPage() {
         </div>
 
         <div className="flex-1 min-h-0 flex flex-col">
-          <div className="flex flex-wrap items-center gap-2 px-4 min-h-[44px] border-b-2 border-black bg-swiss-muted">
-            <span className="text-[10px] font-bold uppercase tracking-label">Results</span>
+          <div className="flex flex-wrap items-center gap-2 px-4 min-h-[44px] border-b border-line bg-surface-2">
+            <span className="text-xs font-medium">Results</span>
             {result && result.results.length > 1 && result.results.map((r, i) => (
-              <button key={i} className={clsx('px-2 h-6 text-[11px] font-mono border-2 border-black', i === resultIdx ? 'bg-black text-white' : 'bg-white')} onClick={() => setResultIdx(i)}>
+              <button key={i} className={clsx('px-2 h-6 text-xs font-mono rounded border border-line', i === resultIdx ? 'bg-surface-3 text-fg' : 'bg-surface')} onClick={() => setResultIdx(i)}>
                 {i + 1}. {r.command}
               </button>
             ))}
@@ -249,8 +267,8 @@ export default function SqlEditorPage() {
           </div>
           <div className="flex-1 overflow-auto">
             {error && (
-              <div className="m-4 border-2 border-swiss-accent p-4 space-y-1" role="alert">
-                <p className="text-[10px] font-bold uppercase tracking-label text-swiss-accent-dark">Error{error.code ? ` · ${error.code}` : ''}</p>
+              <div className="m-4 rounded-md border border-danger/40 bg-danger/10 p-4 space-y-1" role="alert">
+                <p className="text-xs font-medium text-danger">Error{error.code ? ` · ${error.code}` : ''}</p>
                 <p className="font-mono text-sm">{error.message}</p>
                 {error.detail && <p className="text-xs"><b>Detail:</b> {error.detail}</p>}
                 {error.hint && <p className="text-xs"><b>Hint:</b> {error.hint}</p>}
@@ -262,11 +280,11 @@ export default function SqlEditorPage() {
             )}
             {shown && shown.fields.length > 0 && (
               <table className="data-table min-w-full">
-                <thead className="sticky top-0"><tr>{shown.fields.map(f => <th key={f} className="normal-case tracking-normal font-mono text-xs">{f}</th>)}</tr></thead>
+                <thead className="sticky top-0"><tr>{shown.fields.map(f => <th key={f} className="font-mono text-xs">{f}</th>)}</tr></thead>
                 <tbody>
                   {shown.rows.map((r, i) => (
                     <tr key={i}>{shown.fields.map(f => (
-                      <td key={f} className={clsx('font-mono text-xs max-w-[360px] truncate', r[f] === null && 'text-swiss-dim italic')} title={cellText(r[f])}>{cellText(r[f])}</td>
+                      <td key={f} className={clsx('font-mono text-xs max-w-[360px] truncate', r[f] === null && 'text-dim italic')} title={cellText(r[f])}>{cellText(r[f])}</td>
                     ))}</tr>
                   ))}
                 </tbody>

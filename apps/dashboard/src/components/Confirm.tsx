@@ -43,7 +43,7 @@ export function ConfirmHost() {
       open
       size="sm"
       onClose={() => done(false)}
-      eyebrow={opts.danger ? 'Irreversible action' : 'Confirm'}
+     
       title={opts.title}
       footer={
         <>
@@ -57,7 +57,7 @@ export function ConfirmHost() {
       {opts.message && <div className="text-sm leading-relaxed">{opts.message}</div>}
       {opts.typeToConfirm && (
         <div className="mt-4">
-          <label className="label">Type <span className="code normal-case tracking-normal">{opts.typeToConfirm}</span> to confirm</label>
+          <label className="label">Type <span className="code">{opts.typeToConfirm}</span> to confirm</label>
           <input className="input" value={typed} onChange={e => setTyped(e.target.value)} autoFocus />
         </div>
       )}
