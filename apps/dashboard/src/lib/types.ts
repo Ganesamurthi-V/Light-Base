@@ -109,7 +109,7 @@ export interface StorageObject {
 }
 
 export interface RequestLog {
-  id: number
+  id: string
   method: string
   path: string
   status: number

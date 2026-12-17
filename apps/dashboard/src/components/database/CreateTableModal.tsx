@@ -12,7 +12,7 @@ let k = 0
 const blank = (): Draft => ({ key: ++k, name: '', type: 'text', nullable: true, default: '', primary_key: false, unique: false })
 
 const starter = (): Draft[] => [
-  { key: ++k, name: 'id', type: 'int8', identity: true, primary_key: true, nullable: false },
+  { key: ++k, name: 'id', type: 'uuid', default: 'gen_random_uuid()', primary_key: true, nullable: false },
   { key: ++k, name: 'created_at', type: 'timestamptz', nullable: false, default: 'now()' },
 ]
 

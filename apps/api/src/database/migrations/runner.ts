@@ -9,7 +9,7 @@ const MIGRATIONS_DIR = path.join(__dirname, 'files')
 async function ensureMigrationsTable(): Promise<void> {
   await query(`
     CREATE TABLE IF NOT EXISTS _migrations (
-      id        SERIAL PRIMARY KEY,
+      id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       filename  TEXT NOT NULL UNIQUE,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )
@@ -17,7 +17,7 @@ async function ensureMigrationsTable(): Promise<void> {
 }
 
 async function getApplied(): Promise<Set<string>> {
-  const result = await query<{ filename: string }>('SELECT filename FROM _migrations ORDER BY id')
+  const result = await query<{ filename: string }>('SELECT filename FROM _migrations ORDER BY applied_at')
   return new Set(result.rows.map(r => r.filename))
 }
 
