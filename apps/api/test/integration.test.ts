@@ -172,6 +172,21 @@ describe.skipIf(!available)('Lightbase API (integration)', () => {
     expect(r.body.results.length).toBeGreaterThan(5)
   })
 
+  it('returns dates as plain dates and numerics as numbers when they are exact', async () => {
+    const r = await sql(project, `
+      CREATE TABLE typed (id int PRIMARY KEY, day date, days date[], price numeric(10, 2), big numeric);
+      INSERT INTO typed VALUES
+        (1, '2026-12-17', '{2026-12-17,2026-12-18}', 10.50, 12345678901234567890.123),
+        (2, NULL, NULL, NULL, 'NaN');
+    `)
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    const rows = await rest(project, 'GET', '/typed?order=id')
+    expect(rows.body).toEqual([
+      { id: 1, day: '2026-12-17', days: ['2026-12-17', '2026-12-18'], price: 10.5, big: '12345678901234567890.123' },
+      { id: 2, day: null, days: null, price: null, big: 'NaN' },
+    ])
+  })
+
   // ─── API keys ──────────────────────────────────────────────────────────────
 
   it('rejects missing, wrong and cross-project credentials', async () => {

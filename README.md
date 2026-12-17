@@ -159,7 +159,7 @@ curl "http://localhost:3001/v1/projects/PROJECT_ID/rest/v1/todos?select=*" \
 You should see:
 
 ```json
-[{"id":1,"created_at":"...","title":"Buy milk"}]
+[{"id":"3f1c2a9e-7b4d-4e2a-9c61-5d8e0b7a1f23","created_at":"...","title":"Buy milk"}]
 ```
 
 You just used your own backend. To *write* data you add more policies, for example "signed-in users can insert". The **Policies** page has templates, and the **API Docs** page shows ready-made code for your own tables.

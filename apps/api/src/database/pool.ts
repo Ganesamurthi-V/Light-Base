@@ -8,6 +8,18 @@ types.setTypeParser(20, (v) => {
   const n = Number(v)
   return Number.isSafeInteger(n) ? n : v
 })
+types.setTypeParser(1700, (v) => {
+  // A JS number holds up to 15 significant digits exactly
+  const digits = v.replace(/[-.]/g, '').replace(/^0+/, '')
+  return /^\d*$/.test(digits) && digits.length <= 15 ? Number(v) : v
+})
+
+// Return DATE and DATE[] as 'YYYY-MM-DD'. The default parser makes a local midnight
+// Date, which turns into the previous day in JSON when the server is ahead of UTC.
+types.setTypeParser(1082, (v) => v)
+const DATE_ARRAY: number = 1182
+const TEXT_ARRAY: number = 1009
+types.setTypeParser(DATE_ARRAY, types.getTypeParser(TEXT_ARRAY))
 
 export const pool = new Pool({
   connectionString: config.databaseUrl,

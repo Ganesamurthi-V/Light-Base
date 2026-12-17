@@ -23,7 +23,7 @@ export default function LogsPage() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
   const [live, setLive] = useState(false)
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
 
   const sinceIso = useCallback(() => {
     const h = { '1h': 1, '24h': 24, '7d': 168, '30d': 720 }[since]
